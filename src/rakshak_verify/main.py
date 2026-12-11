@@ -11,7 +11,6 @@ from fastapi.responses import JSONResponse, Response
 from rakshak_verify.api.routes.health import router as health_router
 from rakshak_verify.api.routes.verify import router as verify_router
 from rakshak_verify.api.schemas.error import problem
-from rakshak_verify.domain.entities.merchant import Merchant
 from rakshak_verify.infrastructure.config.settings import Settings
 from rakshak_verify.infrastructure.di import create_container
 
@@ -22,12 +21,6 @@ def _get_settings() -> Settings:
     if _settings is None:
         raise RuntimeError("Settings not initialized")
     return _settings
-
-
-def _get_merchant_cache() -> dict[str, tuple[Merchant, float]]:
-    from rakshak_verify.api.deps import _get_merchant_cache
-
-    return _get_merchant_cache()
 
 
 @asynccontextmanager
