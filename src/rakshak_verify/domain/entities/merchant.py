@@ -26,6 +26,7 @@ class Merchant:
     name: str
     is_active: bool = True
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    version: int = 0
 
     @classmethod
     def create(cls, name: str, api_key_lookup: str, api_key_hash: str) -> "Merchant":

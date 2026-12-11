@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import time
 from typing import AsyncGenerator
@@ -15,11 +16,44 @@ from rakshak_verify.domain.entities.merchant import Merchant
 from rakshak_verify.infrastructure.database.session import get_session
 from rakshak_verify.infrastructure.di import Container
 
-_merchant_cache: dict[str, tuple[Merchant, float]] = {}
+
+class _MerchantCache:
+    """Thread-safe, TTL-bounded cache for authenticated merchants.
+
+    Protects the check-then-act pattern (cache miss -> verify -> store)
+    from concurrent coroutines racing on the same API key.
+    Uses asyncio.Lock since all cache access happens within the event loop.
+    """
+
+    def __init__(self) -> None:
+        self._cache: dict[str, tuple[Merchant, float]] = {}
+        self._lock = asyncio.Lock()
+
+    async def get(self, api_key: str) -> Merchant | None:
+        async with self._lock:
+            cached = self._cache.get(api_key)
+            if cached is None:
+                return None
+            merchant, expiry = cached
+            if time.monotonic() >= expiry:
+                del self._cache[api_key]
+                return None
+            return merchant
+
+    async def set(self, api_key: str, merchant: Merchant, ttl_seconds: float) -> None:
+        async with self._lock:
+            self._cache[api_key] = (merchant, time.monotonic() + ttl_seconds)
 
 
-def _get_merchant_cache() -> dict[str, tuple[Merchant, float]]:
-    return _merchant_cache
+_merchant_cache = _MerchantCache()
+
+
+async def _get_cached_merchant(api_key: str) -> Merchant | None:
+    return await _merchant_cache.get(api_key)
+
+
+async def _set_cached_merchant(api_key: str, merchant: Merchant, ttl_seconds: float) -> None:
+    await _merchant_cache.set(api_key, merchant, ttl_seconds)
 
 
 def get_container_dep(request: Request) -> Container:
@@ -58,12 +92,9 @@ async def get_current_merchant(request: Request) -> Merchant:
             headers={"WWW-Authenticate": "ApiKey"},
         )
 
-    cache = _get_merchant_cache()
-    cached = cache.get(api_key)
+    cached = await _get_cached_merchant(api_key)
     if cached is not None:
-        merchant, expiry = cached
-        if time.monotonic() < expiry:
-            return merchant
+        return cached
 
     container = getattr(request.app.state, "container", None)
     if container is None:
@@ -98,13 +129,12 @@ async def get_current_merchant(request: Request) -> Merchant:
             headers={"WWW-Authenticate": "ApiKey"},
         )
 
-    if not db_merchant.verify_api_key(api_key, ph):
+    if not await asyncio.to_thread(db_merchant.verify_api_key, api_key, ph):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or inactive API key",
             headers={"WWW-Authenticate": "ApiKey"},
         )
 
-    expiry = time.monotonic() + container.settings.api_key_cache_ttl_seconds
-    cache[api_key] = (db_merchant, expiry)
+    await _set_cached_merchant(api_key, db_merchant, container.settings.api_key_cache_ttl_seconds)
     return db_merchant

@@ -60,16 +60,28 @@ class SqlAlchemyMerchantRepository(MerchantRepository):
         await self._session.flush()
         return self._to_entity(model)
 
-    async def update(self, merchant: Merchant) -> Merchant:
-        await self._session.execute(
+    async def update(self, merchant: Merchant, expected_version: int) -> Merchant:
+        """Optimistic locking update: only succeeds if version matches."""
+        result = await self._session.execute(
             update(MerchantModel)
             .where(MerchantModel.id == merchant.id)
+            .where(MerchantModel.version == expected_version)
             .values(
                 api_key_hash=merchant.api_key_hash,
                 name=merchant.name,
                 is_active=merchant.is_active,
+                version=MerchantModel.version + 1,
             )
         )
+        if result.rowcount == 0:  # type: ignore[attr-defined]
+            from rakshak_verify.domain.exceptions import InvalidStateTransition
+
+            current = await self.get_by_id(merchant.id)
+            current_version = current.version if current else -1
+            raise InvalidStateTransition(
+                f"version {expected_version}",
+                f"version {current_version} (concurrent modification)",
+            )
         await self._session.flush()
         return merchant
 
@@ -82,6 +94,7 @@ class SqlAlchemyMerchantRepository(MerchantRepository):
             name=model.name,
             is_active=model.is_active,
             created_at=model.created_at,
+            version=model.version,
         )
 
 

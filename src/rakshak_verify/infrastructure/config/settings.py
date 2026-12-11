@@ -7,7 +7,7 @@ Paytm credentials are optional — when absent, live integration reports
 
 from __future__ import annotations
 
-from pydantic import Field, validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings
 
 
@@ -58,7 +58,8 @@ class Settings(BaseSettings):
         env_file_encoding = "utf-8"
         case_sensitive = False
 
-    @validator("paytm_adapter_mode")
+    @field_validator("paytm_adapter_mode")
+    @classmethod
     def _validate_adapter_mode(cls, v: str) -> str:
         if v == "live" and not (cls.paytm_merchant_id and cls.paytm_merchant_key):
             raise ValueError(
@@ -66,8 +67,8 @@ class Settings(BaseSettings):
             )
         return v
 
-    @validator("database_url")
-    def _validate_database_url(cls, v: str) -> str:
+    @field_validator("database_url")
+    def _validate_database_url(v: str) -> str:
         if not v:
             raise ValueError("DATABASE_URL environment variable is required")
         return v

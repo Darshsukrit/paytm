@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator
 
 
 class VerifyRequest(BaseModel):
@@ -24,8 +24,8 @@ class VerifyRequest(BaseModel):
         description="Idempotency key: 16-64 chars, alphanumeric with _ and -",
     )
 
-    @validator("amount_paise")
-    def _amount_non_negative(cls, v: int) -> int:
+    @field_validator("amount_paise")
+    def _amount_non_negative(v: int) -> int:
         if v < 0:
             raise ValueError("amount_paise must be non-negative")
         return v
