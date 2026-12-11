@@ -1,0 +1,57 @@
+# Paytm Rakshak Verify — Docker Compose
+# Development and CI environment
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: rakshak-verify-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: rakshak_verify
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d rakshak_verify"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrations:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rakshak-verify-migrations
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/rakshak_verify
+      - PAYTM_ADAPTER_MODE=mock
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c "python -m alembic -c alembic.ini upgrade head && echo 'Migrations applied successfully'"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rakshak-verify-app
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/rakshak_verify
+      - PAYTM_ADAPTER_MODE=mock
+      - ENVIRONMENT=development
+      - DEBUG=true
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+    volumes:
+      - ./src:/app/src:ro  # For hot reload in development
+
+volumes:
+  pgdata:

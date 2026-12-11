@@ -1,0 +1,379 @@
+openapi: 3.0.3
+info:
+  title: Paytm Rakshak Verify API
+  version: 1.0.0
+  description: |
+    Cryptographically certain payment verification for Paytm transactions.
+    Merchants submit a Paytm order ID; the system verifies it against Paytm's
+    official /v3/order/status endpoint, persists evidence with hash-linked
+    integrity, and returns a definitive verification state.
+
+    No AI, OCR, or screenshots — only provider-authoritative evidence.
+
+    Verification states: VERIFIED, PENDING, MISMATCH, NOT_FOUND,
+    POSSIBLE_DUPLICATE, UNVERIFIABLE, PROVIDER_UNAVAILABLE.
+
+  contact:
+    name: Paytm Rakshak Developer 01
+    email: dev01@paytm.com
+
+servers:
+  - url: http://localhost:8000
+    description: Local development
+  - url: https://api.paytm.com/rakshak/v1
+    description: Production
+
+paths:
+  /v1/verify:
+    post:
+      summary: Create a payment verification request
+      operationId: createVerification
+      tags: [Verification]
+      description: |
+        Submits a Paytm order ID for verification. The system calls Paytm's
+        official /v3/order/status endpoint and returns the verification state.
+        Idempotent via Idempotency-Key header — replaying the same key returns
+        the original response without a new provider call.
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            minLength: 16
+            maxLength: 64
+            pattern: '^[a-zA-Z0-9_-]{16,64}$'
+          description: Unique idempotency key for this request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyRequest'
+      responses:
+        '200':
+          description: Verification request created or returned from idempotent replay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '409':
+          description: Idempotency key conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/verify/{verification_id}:
+    get:
+      summary: Get verification status and evidence hash
+      operationId: getVerification
+      tags: [Verification]
+      description: |
+        Returns the current verification state and evidence hash for a
+        verification request. Merchant-scoped — only the owning merchant
+        can retrieve their verification records.
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - in: path
+          name: verification_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: UUID of the verification request
+      responses:
+        '200':
+          description: Verification record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          description: Forbidden — verification belongs to a different merchant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Verification not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/verify/{verification_id}/evidence:
+    get:
+      summary: Get full evidence chain
+      operationId: getEvidence
+      tags: [Evidence]
+      description: |
+        Returns the hash-linked evidence chain for a verification request.
+        Each attempt records raw request/response JSON with SHA256 hashes and
+        a chain_hash that links to the previous attempt. Chain integrity is
+        verified on read — tampering breaks the chain.
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - in: path
+          name: verification_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: UUID of the verification request
+      responses:
+        '200':
+          description: Evidence chain
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceChain'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          description: Forbidden — evidence belongs to a different merchant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Verification not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: API key issued via /auth/issue-key (deferred to post-slice)
+
+  schemas:
+    VerifyRequest:
+      type: object
+      required:
+        - merchant_id
+        - paytm_order_id
+      properties:
+        merchant_id:
+          type: string
+          format: uuid
+          description: Merchant UUID — determines tenant isolation scope
+        paytm_order_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Paytm order ID to verify
+        idempotency_key:
+          type: string
+          minLength: 16
+          maxLength: 64
+          description: Idempotency key (also passed as header)
+        amount_paise:
+          type: integer
+          minimum: 1
+          description: Expected amount in integer paise
+        currency:
+          type: string
+          enum: [INR]
+          default: INR
+          description: Currency code (INR only for vertical slice)
+        callback_url:
+          type: string
+          format: uri
+          nullable: true
+          description: Webhook callback URL (deferred — stored but not used in vertical slice)
+
+    VerifyResponse:
+      type: object
+      required:
+        - verification_id
+        - state
+        - created_at
+        - updated_at
+        - evidence_hash
+      properties:
+        verification_id:
+          type: string
+          format: uuid
+          description: UUID of the verification request
+        state:
+          type: string
+          enum:
+            - VERIFIED
+            - PENDING
+            - MISMATCH
+            - NOT_FOUND
+            - POSSIBLE_DUPLICATE
+            - UNVERIFIABLE
+            - PROVIDER_UNAVAILABLE
+          description: Current verification state
+        paytm_order_id:
+          type: string
+          description: Paytm order ID being verified
+        amount_paise:
+          type: integer
+          description: Expected amount in integer paise
+        currency:
+          type: string
+          enum: [INR]
+          description: Currency code
+        evidence_hash:
+          type: string
+          pattern: '^sha256:[a-f0-9]{64}$'
+          description: SHA256 hash of the evidence chain head
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (UTC)
+        updated_at:
+          type: string
+          format: date-time
+          description: Last update timestamp (UTC)
+        provider_response:
+          type: object
+          nullable: true
+          description: Raw Paytm /v3/order/status response (redacted in logs)
+
+    EvidenceRecord:
+      type: object
+      required:
+        - attempt_number
+        - request_hash
+        - response_hash
+        - chain_hash
+        - created_at
+      properties:
+        attempt_number:
+          type: integer
+          minimum: 1
+          description: Attempt sequence number (1 = first attempt)
+        request_hash:
+          type: string
+          pattern: '^sha256:[a-f0-9]{64}$'
+          description: SHA256 of outgoing Paytm request
+        response_hash:
+          type: string
+          pattern: '^sha256:[a-f0-9]{64}$'
+          description: SHA256 of incoming Paytm response
+        chain_hash:
+          type: string
+          pattern: '^sha256:[a-f0-9]{64}$'
+          description: SHA256(previous_chain_hash + request_hash + response_hash); first attempt uses "genesis"
+        created_at:
+          type: string
+          format: date-time
+          description: Evidence record timestamp (UTC)
+
+    EvidenceChain:
+      type: object
+      required:
+        - verification_id
+        - state
+        - evidence_hash
+        - records
+      properties:
+        verification_id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+            - VERIFIED
+            - PENDING
+            - MISMATCH
+            - NOT_FOUND
+            - POSSIBLE_DUPLICATE
+            - UNVERIFIABLE
+            - PROVIDER_UNAVAILABLE
+        evidence_hash:
+          type: string
+          pattern: '^sha256:[a-f0-9]{64}$'
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvidenceRecord'
+          description: Append-only evidence records, ordered by attempt_number
+        chain_valid:
+          type: boolean
+          description: Whether the chain hash integrity check passed on read
+
+    ErrorResponse:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+      properties:
+        type:
+          type: string
+          description: RFC 7807 error type URI
+        title:
+          type: string
+          description: Short human-readable error title
+        status:
+          type: integer
+          description: HTTP status code
+        detail:
+          type: string
+          description: Detailed error message
+        instance:
+          type: string
+          description: URI identifying the specific occurrence
+
+  responses:
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnauthorizedError:
+      description: Missing or invalid API key
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimitError:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+tags:
+  - name: Verification
+    description: Payment verification endpoints
+  - name: Evidence
+    description: Evidence chain retrieval endpoints

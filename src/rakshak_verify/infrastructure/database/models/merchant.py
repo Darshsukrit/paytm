@@ -1,0 +1,35 @@
+"""Merchant SQLAlchemy model — tenant-level identity with argon2id API key hash."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import Boolean, DateTime, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from rakshak_verify.infrastructure.database.models.base import Base
+
+if TYPE_CHECKING:
+    from rakshak_verify.domain.entities.merchant import Merchant
+
+
+class MerchantModel(Base):
+    __tablename__ = "merchants"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    api_key_lookup: Mapped[str] = mapped_column(String(64), nullable=False, index=True, unique=True)
+    api_key_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    def to_entity(self) -> "Merchant":
+        return Merchant(
+            id=self.id,
+            api_key_lookup=self.api_key_lookup,
+            api_key_hash=self.api_key_hash,
+            name=self.name,
+            is_active=self.is_active,
+            created_at=self.created_at,
+        )
