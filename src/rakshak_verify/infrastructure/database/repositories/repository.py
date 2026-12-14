@@ -14,10 +14,17 @@ from rakshak_verify.application.repositories import (
     AuditRepository,
     EvidenceRepository,
     MerchantRepository,
+    NotificationRepository,
+    UserRepository,
     VerificationRepository,
 )
 from rakshak_verify.domain.entities.evidence import Evidence
 from rakshak_verify.domain.entities.merchant import Merchant
+from rakshak_verify.domain.entities.notification import (
+    Notification,
+    NotificationStatus,
+)
+from rakshak_verify.domain.entities.user import User
 from rakshak_verify.domain.entities.verification_request import VerificationRequest
 from rakshak_verify.domain.value_objects.idempotency_key import IdempotencyKey
 from rakshak_verify.domain.value_objects.money import Money
@@ -25,6 +32,8 @@ from rakshak_verify.domain.value_objects.verification_state import VerificationS
 from rakshak_verify.infrastructure.database.models.audit_log import AuditLogModel
 from rakshak_verify.infrastructure.database.models.evidence import EvidenceModel
 from rakshak_verify.infrastructure.database.models.merchant import MerchantModel
+from rakshak_verify.infrastructure.database.models.notification import NotificationModel
+from rakshak_verify.infrastructure.database.models.user import UserModel
 from rakshak_verify.infrastructure.database.models.verification_request import (
     VerificationRequestModel,
 )
@@ -133,7 +142,50 @@ class SqlAlchemyVerificationRepository(VerificationRepository):
         model = result.scalar_one_or_none()
         return self._to_entity(model) if model else None
 
+    async def get_by_idempotency_key_and_fingerprint(
+        self, idempotency_key: IdempotencyKey, merchant_id: str, payload: object
+    ) -> tuple[Optional[VerificationRequest], bool]:
+        """Look up verification by idempotency key and check payload fingerprint.
+
+        Returns (existing_verification, fingerprint_matches) tuple.
+        - If existing is None: no prior verification with this key for this merchant.
+        - If fingerprint matches: same payload as original request (idempotent repeat).
+        - If fingerprint differs: different payload with same key (reject for safety).
+        """
+        idempotency_key_str = str(idempotency_key)
+        result = await self._session.execute(
+            select(VerificationRequestModel).where(
+                VerificationRequestModel.idempotency_key == idempotency_key_str,
+                VerificationRequestModel.merchant_id == merchant_id,
+            )
+        )
+        model = result.scalar_one_or_none()
+
+        if model is None:
+            return None, False
+
+        existing = self._to_entity(model)
+
+        # Check if the stored fingerprint matches the new payload
+        fingerprint_matches = False
+        if existing.idempotency_payload_fingerprint is not None:
+            try:
+                fingerprint_matches = IdempotencyKey(
+                    key=existing.idempotency_key,
+                ).matches_payload(payload)
+            except (ValueError, TypeError):
+                fingerprint_matches = False
+
+        return existing, fingerprint_matches
+
     async def create(self, verification: VerificationRequest) -> VerificationRequest:
+        # Derive fingerprint from payload if available
+        fingerprint: str | None = None
+        if verification.idempotency_key is not None and verification.amount is not None:
+            fingerprint = IdempotencyKey(
+                key=str(verification.idempotency_key),
+            ).fingerprint
+
         model = VerificationRequestModel(
             id=verification.id,
             merchant_id=verification.merchant_id,
@@ -143,6 +195,7 @@ class SqlAlchemyVerificationRepository(VerificationRepository):
             idempotency_key=str(verification.idempotency_key)
             if verification.idempotency_key
             else None,
+            idempotency_payload_fingerprint=fingerprint,
             created_at=verification.created_at,
             updated_at=verification.updated_at,
             version=verification.version,
@@ -318,3 +371,246 @@ class SqlAlchemyAuditRepository(AuditRepository):
         )
         self._session.add(model)
         await self._session.flush()
+
+
+class SqlAlchemyUserRepository(UserRepository):
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def get_by_id(self, user_id: str) -> Optional[User]:
+        result = await self._session.execute(select(UserModel).where(UserModel.id == user_id))
+        model = result.scalar_one_or_none()
+        return model.to_entity() if model else None
+
+    async def get_by_username(self, username: str) -> Optional[User]:
+        result = await self._session.execute(
+            select(UserModel).where(UserModel.username == username)
+        )
+        model = result.scalar_one_or_none()
+        return model.to_entity() if model else None
+
+    async def get_by_username_and_merchant(self, username: str, merchant_id: str) -> Optional[User]:
+        result = await self._session.execute(
+            select(UserModel).where(
+                UserModel.username == username,
+                UserModel.merchant_id == merchant_id,
+            )
+        )
+        model = result.scalar_one_or_none()
+        return model.to_entity() if model else None
+
+    async def create(self, user: User) -> User:
+        model = UserModel(
+            id=user.id,
+            username=user.username,
+            password_hash=user.password_hash,
+            role=user.role.value,
+            merchant_id=user.merchant_id,
+            is_active=user.is_active,
+            version=user.version,
+            created_at=user.created_at,
+        )
+        self._session.add(model)
+        await self._session.flush()
+        return model.to_entity()
+
+    async def update(self, user: User) -> User:
+        result = await self._session.execute(
+            update(UserModel)
+            .where(UserModel.id == user.id)
+            .values(
+                username=user.username,
+                password_hash=user.password_hash,
+                role=user.role.value,
+                merchant_id=user.merchant_id,
+                is_active=user.is_active,
+                version=user.version + 1,
+            )
+        )
+        if result.rowcount == 0:  # type: ignore[attr-defined]
+            current = await self.get_by_id(user.id)
+            current_version = current.version if current else -1
+            from rakshak_verify.domain.exceptions import InvalidStateTransition
+
+            raise InvalidStateTransition(
+                f"version {user.version}",
+                f"version {current_version} (concurrent modification)",
+            )
+        await self._session.flush()
+        return user
+
+
+class SqlAlchemyNotificationRepository(NotificationRepository):
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def create(self, notification: Notification) -> Notification:
+        model = NotificationModel(
+            id=notification.id,
+            merchant_id=notification.merchant_id,
+            user_id=notification.user_id,
+            event_type=notification.event_type,
+            channel=notification.channel,
+            title=notification.title,
+            body=notification.body,
+            data=notification.data,
+            status=notification.status,
+            attempts=notification.attempts,
+            max_attempts=notification.max_attempts,
+            last_attempt_at=notification.last_attempt_at,
+            delivered_at=notification.delivered_at,
+            failure_reason=notification.failure_reason,
+            created_at=notification.created_at,
+            updated_at=notification.updated_at,
+        )
+        self._session.add(model)
+        await self._session.flush()
+        return self._to_entity(model)
+
+    async def get_by_id(self, notification_id: str) -> Optional[Notification]:
+        result = await self._session.execute(
+            select(NotificationModel).where(NotificationModel.id == notification_id)
+        )
+        model = result.scalar_one_or_none()
+        return self._to_entity(model) if model else None
+
+    async def get_by_merchant(
+        self, merchant_id: str, limit: int = 100, offset: int = 0
+    ) -> Sequence[Notification]:
+        result = await self._session.execute(
+            select(NotificationModel)
+            .where(NotificationModel.merchant_id == merchant_id)
+            .order_by(NotificationModel.created_at.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        return [self._to_entity(m) for m in result.scalars().all()]
+
+    async def get_by_user(
+        self, user_id: str, limit: int = 100, offset: int = 0
+    ) -> Sequence[Notification]:
+        result = await self._session.execute(
+            select(NotificationModel)
+            .where(NotificationModel.user_id == user_id)
+            .order_by(NotificationModel.created_at.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        return [self._to_entity(m) for m in result.scalars().all()]
+
+    async def get_pending_delivery(self, limit: int = 100) -> Sequence[Notification]:
+        from rakshak_verify.domain.entities.notification import NotificationStatus
+
+        result = await self._session.execute(
+            select(NotificationModel)
+            .where(
+                NotificationModel.status.in_(
+                    [
+                        NotificationStatus.PENDING,
+                        NotificationStatus.RETRYING,
+                        NotificationStatus.FAILED,
+                    ]
+                )
+            )
+            .order_by(NotificationModel.created_at.asc())
+            .limit(limit)
+        )
+        return [self._to_entity(m) for m in result.scalars().all()]
+
+    async def update(self, notification: Notification) -> Notification:
+        model = NotificationModel(
+            id=notification.id,
+            merchant_id=notification.merchant_id,
+            user_id=notification.user_id,
+            event_type=notification.event_type,
+            channel=notification.channel,
+            title=notification.title,
+            body=notification.body,
+            data=notification.data,
+            status=notification.status,
+            attempts=notification.attempts,
+            max_attempts=notification.max_attempts,
+            last_attempt_at=notification.last_attempt_at,
+            delivered_at=notification.delivered_at,
+            failure_reason=notification.failure_reason,
+            created_at=notification.created_at,
+            updated_at=notification.updated_at,
+        )
+        await self._session.merge(model)
+        await self._session.flush()
+        return self._to_entity(model)
+
+    async def mark_delivered(self, notification_id: str) -> Optional[Notification]:
+        result = await self._session.execute(
+            select(NotificationModel).where(NotificationModel.id == notification_id)
+        )
+        model = result.scalar_one_or_none()
+        if model is None:
+            return None
+
+        from datetime import datetime
+
+        now = datetime.now(timezone.utc)
+        model.status = NotificationStatus.DELIVERED
+        model.delivered_at = now
+        model.last_attempt_at = now
+        model.updated_at = now
+        await self._session.flush()
+        return self._to_entity(model)
+
+    async def mark_failed(self, notification_id: str, reason: str) -> Optional[Notification]:
+        result = await self._session.execute(
+            select(NotificationModel).where(NotificationModel.id == notification_id)
+        )
+        model = result.scalar_one_or_none()
+        if model is None:
+            return None
+
+        from datetime import datetime
+
+        now = datetime.now(timezone.utc)
+        model.status = NotificationStatus.FAILED
+        model.failure_reason = reason
+        model.last_attempt_at = now
+        model.updated_at = now
+        await self._session.flush()
+        return self._to_entity(model)
+
+    @staticmethod
+    def _to_entity(model: NotificationModel) -> Notification:
+        from datetime import datetime
+
+        return Notification(
+            id=model.id,
+            merchant_id=model.merchant_id,
+            user_id=model.user_id,
+            event_type=model.event_type,
+            channel=model.channel,
+            title=model.title,
+            body=model.body,
+            data=model.data,
+            status=model.status,
+            attempts=model.attempts,
+            max_attempts=model.max_attempts,
+            last_attempt_at=(
+                model.last_attempt_at
+                if isinstance(model.last_attempt_at, datetime)
+                else datetime.fromisoformat(str(model.last_attempt_at))
+                if model.last_attempt_at
+                else None
+            ),
+            delivered_at=(
+                model.delivered_at
+                if isinstance(model.delivered_at, datetime)
+                else datetime.fromisoformat(str(model.delivered_at))
+                if model.delivered_at
+                else None
+            ),
+            failure_reason=model.failure_reason,
+            created_at=model.created_at
+            if isinstance(model.created_at, datetime)
+            else datetime.fromisoformat(str(model.created_at)),
+            updated_at=model.updated_at
+            if isinstance(model.updated_at, datetime)
+            else datetime.fromisoformat(str(model.updated_at)),
+        )

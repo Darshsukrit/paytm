@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, List
 
 from sqlalchemy import Boolean, DateTime, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from rakshak_verify.infrastructure.database.models.base import Base
 
 if TYPE_CHECKING:
     from rakshak_verify.domain.entities.merchant import Merchant
+    from rakshak_verify.infrastructure.database.models.notification import NotificationModel
 
 
 class MerchantModel(Base):
@@ -24,6 +25,11 @@ class MerchantModel(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    # Relationships
+    notifications: Mapped[List["NotificationModel"]] = relationship(
+        "NotificationModel", back_populates="merchant", lazy="dynamic"
+    )
 
     def to_entity(self) -> "Merchant":
         return Merchant(
