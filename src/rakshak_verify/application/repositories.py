@@ -11,6 +11,8 @@ from typing import Optional, Sequence
 
 from rakshak_verify.domain.entities.evidence import Evidence
 from rakshak_verify.domain.entities.merchant import Merchant
+from rakshak_verify.domain.entities.notification import Notification
+from rakshak_verify.domain.entities.user import User
 from rakshak_verify.domain.entities.verification_request import VerificationRequest
 from rakshak_verify.domain.value_objects.idempotency_key import IdempotencyKey
 
@@ -83,3 +85,52 @@ class AuditRepository(ABC):
         actor: Optional[str] = None,
         details: Optional[str] = None,
     ) -> None: ...
+
+
+class UserRepository(ABC):
+    @abstractmethod
+    async def get_by_id(self, user_id: str) -> Optional[User]: ...
+
+    @abstractmethod
+    async def get_by_username(self, username: str) -> Optional[User]: ...
+
+    @abstractmethod
+    async def get_by_username_and_merchant(
+        self, username: str, merchant_id: str
+    ) -> Optional[User]: ...
+
+    @abstractmethod
+    async def create(self, user: User) -> User: ...
+
+    @abstractmethod
+    async def update(self, user: User) -> User: ...
+
+
+class NotificationRepository(ABC):
+    @abstractmethod
+    async def create(self, notification: Notification) -> Notification: ...
+
+    @abstractmethod
+    async def get_by_id(self, notification_id: str) -> Optional[Notification]: ...
+
+    @abstractmethod
+    async def get_by_merchant(
+        self, merchant_id: str, limit: int = 100, offset: int = 0
+    ) -> Sequence[Notification]: ...
+
+    @abstractmethod
+    async def get_by_user(
+        self, user_id: str, limit: int = 100, offset: int = 0
+    ) -> Sequence[Notification]: ...
+
+    @abstractmethod
+    async def get_pending_delivery(self, limit: int = 100) -> Sequence[Notification]: ...
+
+    @abstractmethod
+    async def update(self, notification: Notification) -> Notification: ...
+
+    @abstractmethod
+    async def mark_delivered(self, notification_id: str) -> Optional[Notification]: ...
+
+    @abstractmethod
+    async def mark_failed(self, notification_id: str, reason: str) -> Optional[Notification]: ...
