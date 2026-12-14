@@ -1,3 +1,5 @@
+
+
 openapi: 3.0.3
 info:
   title: Paytm Rakshak Verify API
@@ -24,6 +26,205 @@ servers:
     description: Production
 
 paths:
+  /auth/register:
+    post:
+      summary: Register a new merchant tenant user
+      operationId: registerUser
+      tags: [Authentication]
+      description: |
+        Creates a new user account with argon2id-hashed password.
+        The user is associated with a merchant tenant.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: Username already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /auth/login:
+    post:
+      summary: Authenticate user and issue JWT access token
+      operationId: login
+      tags: [Authentication]
+      description: |
+        Validates username and password, returns a JWT access token
+        for subsequent authenticated requests.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /auth/me:
+    get:
+      summary: Get current authenticated user
+      operationId: getCurrentUser
+      tags: [Authentication]
+      description: |
+        Returns the currently authenticated user's profile.
+        Requires valid JWT in Authorization header.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /auth/logout:
+    post:
+      summary: Stateless logout
+      operationId: logout
+      tags: [Authentication]
+      description: |
+        Stateless logout — the client discards the JWT.
+        No server-side session to invalidate.
+      security:
+        - BearerAuth: []
+      responses:
+        '204':
+          description: Logout acknowledged (no content)
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /notifications:
+    get:
+      summary: List notifications for current merchant
+      operationId: listNotifications
+      tags: [Notifications]
+      description: |
+        Returns paginated notifications for the authenticated user's merchant.
+        Supports filtering by read status and event type.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          description: Maximum number of notifications to return
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: Number of notifications to skip
+      responses:
+        '200':
+          description: Paginated notification list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /notifications/read:
+    post:
+      summary: Mark notification as read
+      operationId: markNotificationRead
+      tags: [Notifications]
+      description: |
+        Marks a notification as delivered (read).
+        The notification must belong to the authenticated user's merchant.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkReadRequest'
+      responses:
+        '200':
+          description: Notification marked as read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          description: Notification not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /ws:
+    get:
+      summary: WebSocket connection for real-time events
+      operationId: websocketConnect
+      tags: [WebSocket]
+      description: |
+        Establishes an authenticated WebSocket connection for real-time
+        event delivery. Events notify of persisted backend state changes.
+        Clients must retrieve current state via REST API after reconnecting.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: token
+          required: true
+          schema:
+            type: string
+          description: JWT access token for authentication
+        - in: query
+          name: subscribe
+          schema:
+            type: string
+            description: Comma-separated list of event types to subscribe to
+      responses:
+        '101':
+          description: Switching protocols to WebSocket
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          description: Invalid or inactive user
+
   /v1/verify:
     post:
       summary: Create a payment verification request
