@@ -50,8 +50,21 @@ class Settings(BaseSettings):
     # API key cache (argon2id CPU bottleneck mitigation — P1 finding)
     api_key_cache_ttl_seconds: int = 300
 
+    # JWT authentication
+    jwt_secret_key: str = Field(default="", description="Secret key for signing JWT access tokens")
+    jwt_algorithm: str = "HS256"
+    jwt_access_token_expire_minutes: int = 30
+
     # Evidence
     evidence_chain_genesis_hash: str = "genesis"
+
+    # Sarvam TTS (Speech/Voice Integration)
+    sarvam_api_key: str | None = None
+    sarvam_base_url: str = "https://api.sarvam.ai"
+    sarvam_tts_endpoint: str = "/text-to-speech"
+    sarvam_tts_model: str = "bulbul:v1"
+    sarvam_tts_language: str = "hi-IN"  # Hindi (India) default
+    sarvam_tts_speaker: str = "meera"
 
     class Config:
         env_file = ".env"
@@ -68,7 +81,15 @@ class Settings(BaseSettings):
         return v
 
     @field_validator("database_url")
-    def _validate_database_url(v: str) -> str:
+    @classmethod
+    def _validate_database_url(cls, v: str) -> str:
         if not v:
             raise ValueError("DATABASE_URL environment variable is required")
+        return v
+
+    @field_validator("jwt_secret_key")
+    @classmethod
+    def _validate_jwt_secret_key(cls, v: str, info: object) -> str:
+        if not v and getattr(info, "data", {}).get("environment") == "production":
+            raise ValueError("JWT_SECRET_KEY environment variable is required in production")
         return v
