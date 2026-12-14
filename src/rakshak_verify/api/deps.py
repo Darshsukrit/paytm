@@ -11,8 +11,10 @@ from argon2 import PasswordHasher
 from fastapi import HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from rakshak_verify.application.repositories import MerchantRepository
+from rakshak_verify.application.repositories import MerchantRepository, UserRepository
 from rakshak_verify.domain.entities.merchant import Merchant
+from rakshak_verify.domain.entities.user import User
+from rakshak_verify.infrastructure.auth.tokens import decode_access_token
 from rakshak_verify.infrastructure.database.session import get_session
 from rakshak_verify.infrastructure.di import Container
 
@@ -138,3 +140,60 @@ async def get_current_merchant(request: Request) -> Merchant:
 
     await _set_cached_merchant(api_key, db_merchant, container.settings.api_key_cache_ttl_seconds)
     return db_merchant
+
+
+async def get_current_user(request: Request) -> User:
+    """Authenticate via Bearer JWT in the Authorization header.
+
+    Flow:
+      1. Extract Bearer token from Authorization header
+      2. Decode and validate the JWT
+      3. Look up the user by id and confirm they are active
+
+    Returns the authenticated User (tenant-scoped by merchant_id on the entity).
+    """
+    authorization = request.headers.get("Authorization")
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing Authorization: Bearer <token> header",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    token = authorization[len("Bearer ") :]
+
+    container = getattr(request.app.state, "container", None)
+    if container is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Container not initialized",
+        )
+
+    payload = decode_access_token(token, container.settings)
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user_id = payload.get("sub")
+    if not user_id or not isinstance(user_id, str):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token payload",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    async with get_session() as session:
+        repo: UserRepository = container.user_repo(session)
+        user: User | None = await repo.get_by_id(user_id)
+
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or inactive user",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return user
