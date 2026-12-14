@@ -25,7 +25,8 @@ class VerifyRequest(BaseModel):
     )
 
     @field_validator("amount_paise")
-    def _amount_non_negative(v: int) -> int:
+    @classmethod
+    def _amount_non_negative(cls, v: int) -> int:
         if v < 0:
             raise ValueError("amount_paise must be non-negative")
         return v
