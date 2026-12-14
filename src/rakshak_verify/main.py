@@ -8,8 +8,13 @@ from typing import AsyncGenerator
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
+from rakshak_verify.api.routes.auth import router as auth_router
 from rakshak_verify.api.routes.health import router as health_router
+from rakshak_verify.api.routes.notifications import router as notifications_router
 from rakshak_verify.api.routes.verify import router as verify_router
+from rakshak_verify.api.routes.resolve import router as resolve_router
+from rakshak_verify.api.routes.shield import router as shield_router
+from rakshak_verify.api.routes.websocket import router as websocket_router
 from rakshak_verify.api.schemas.error import problem
 from rakshak_verify.infrastructure.config.settings import Settings
 from rakshak_verify.infrastructure.di import create_container
@@ -43,7 +48,12 @@ app = FastAPI(
 )
 
 # Include routes
+app.include_router(auth_router)
 app.include_router(verify_router)
+app.include_router(notifications_router)
+app.include_router(shield_router)
+app.include_router(resolve_router)
+app.include_router(websocket_router)
 app.include_router(health_router)
 
 
