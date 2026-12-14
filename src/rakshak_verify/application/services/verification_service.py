@@ -25,9 +25,15 @@ from rakshak_verify.application.repositories import (
     AuditRepository,
     EvidenceRepository,
     MerchantRepository,
+    NotificationRepository,
     VerificationRepository,
 )
+from rakshak_verify.application.services.notification_service import NotificationService
 from rakshak_verify.domain.entities.evidence import Evidence
+from rakshak_verify.domain.entities.notification import (
+    NotificationChannel,
+    NotificationEventType,
+)
 from rakshak_verify.domain.entities.verification_request import VerificationRequest
 from rakshak_verify.domain.exceptions import (
     ChecksumValidationError,
@@ -42,7 +48,10 @@ from rakshak_verify.domain.services.paytm_adapter_protocol import (
 )
 from rakshak_verify.domain.value_objects.idempotency_key import IdempotencyKey
 from rakshak_verify.domain.value_objects.money import Money
-from rakshak_verify.domain.value_objects.verification_state import VerificationState
+from rakshak_verify.domain.value_objects.verification_state import (
+    TransitionReasonCode,
+    VerificationState,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +69,7 @@ def _dto_from_verification(v: VerificationRequest) -> VerifyResponseDTO:
         provider_order_id=v.provider_order_id,
         error_code=v.error_code,
         error_message=v.error_message,
+        last_transition_reason=v.last_transition_reason.value if v.last_transition_reason else None,
     )
 
 
@@ -80,6 +90,25 @@ def _hash_value(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _map_paytm_result_to_reason(result: PaytmAdapterResult) -> TransitionReasonCode:
+    """Map Paytm adapter result to a transition reason code."""
+    if result.state == VerificationState.VERIFIED:
+        return TransitionReasonCode.PROVIDER_CONFIRMED_SUCCESS
+    elif result.state == VerificationState.MISMATCH:
+        if result.error_code == "ORDER_MISMATCH":
+            return TransitionReasonCode.AMOUNT_MISMATCH
+        elif result.error_code == "USER_REQUESTED_REFUND":
+            return TransitionReasonCode.REFUND_DETECTED
+        return TransitionReasonCode.STATUS_MISMATCH
+    elif result.state == VerificationState.NOT_FOUND:
+        return TransitionReasonCode.PROVIDER_NO_RECORD
+    elif result.state == VerificationState.PENDING:
+        return TransitionReasonCode.PROVIDER_REPORTED_PENDING
+    elif result.state == VerificationState.UNVERIFIABLE:
+        return TransitionReasonCode.UNKNOWN_PROVIDER_STATUS
+    return TransitionReasonCode.INSUFFICIENT_EVIDENCE
+
+
 class VerificationService:
     """Orchestrates create/get/evidence for verification requests."""
 
@@ -90,12 +119,14 @@ class VerificationService:
         evidence_repo: EvidenceRepository,
         audit_repo: AuditRepository,
         paytm_adapter: PaytmAdapterProtocol,
+        notification_service: Optional[NotificationService] = None,
     ) -> None:
         self._merchant_repo = merchant_repo
         self._verification_repo = verification_repo
         self._evidence_repo = evidence_repo
         self._audit_repo = audit_repo
         self._paytm = paytm_adapter
+        self._notification_service = notification_service
 
     async def create_verification(
         self,
@@ -157,6 +188,16 @@ class VerificationService:
             details=f"order_id={dto.order_id}, amount_paise={dto.amount_paise}",
         )
 
+        # Create notification for verification request received
+        if self._notification_service is not None:
+            await self._notification_service.create_verification_notifications(
+                merchant_id=merchant_id,
+                event_type=NotificationEventType.VERIFICATION_REQUEST_RECEIVED,
+                order_id=dto.order_id,
+                amount_paise=dto.amount_paise,
+                channels=[NotificationChannel.IN_APP, NotificationChannel.WEBSOCKET],
+            )
+
         # 4. Query Paytm provider
         paytm_request = PaytmOrderStatusRequest(
             order_id=dto.order_id,
@@ -170,7 +211,8 @@ class VerificationService:
             result = await self._paytm.query_order_status(paytm_request)
             await self._apply_provider_result(verification, result, merchant_id)
         except ProviderUnavailableError as exc:
-            verification.mark_provider_unavailable()
+            reason = self._map_unavailable_to_reason(exc)
+            verification.mark_provider_unavailable(reason)
             await self._verification_repo.update(
                 verification, expected_version=verification.version - 1
             )
@@ -180,7 +222,7 @@ class VerificationService:
                 entity_type="verification_request",
                 entity_id=verification.id,
                 new_state=VerificationState.PROVIDER_UNAVAILABLE.value,
-                details=str(exc),
+                details=f"reason={reason.value}, error={exc}",
             )
             evidence_dto = await self._record_evidence(
                 verification,
@@ -191,13 +233,22 @@ class VerificationService:
                 raw_response="",
                 merchant_id=merchant_id,
             )
+            # Create notification for provider unavailable
+            if self._notification_service is not None:
+                await self._create_state_notification(
+                    verification, VerificationState.PROVIDER_UNAVAILABLE, merchant_id, dto.amount_paise
+                )
             return CreateVerificationResult(
                 verification=_dto_from_verification(verification),
                 evidence=evidence_dto,
                 state_changed=True,
             )
         except (ProviderResponseError, ChecksumValidationError) as exc:
-            verification.mark_unverifiable()
+            verification.mark_unverifiable(
+                TransitionReasonCode.CHECKSUM_VALIDATION_FAILED
+                if isinstance(exc, ChecksumValidationError)
+                else TransitionReasonCode.PROVIDER_RESPONSE_MALFORMED
+            )
             await self._verification_repo.update(
                 verification, expected_version=verification.version - 1
             )
@@ -218,6 +269,11 @@ class VerificationService:
                 raw_response=str(exc),
                 merchant_id=merchant_id,
             )
+            # Create notification for manual attention required
+            if self._notification_service is not None:
+                await self._create_state_notification(
+                    verification, VerificationState.UNVERIFIABLE, merchant_id, dto.amount_paise
+                )
             return CreateVerificationResult(
                 verification=_dto_from_verification(verification),
                 evidence=evidence_dto,
@@ -229,6 +285,17 @@ class VerificationService:
             evidence=evidence_dto,
             state_changed=True,
         )
+
+    def _map_unavailable_to_reason(self, exc: ProviderUnavailableError) -> TransitionReasonCode:
+        """Map ProviderUnavailableError to a specific reason code."""
+        error_msg = str(exc).lower()
+        if "circuit breaker open" in error_msg:
+            return TransitionReasonCode.PROVIDER_CIRCUIT_OPEN
+        if "timeout" in error_msg or "timed out" in error_msg:
+            return TransitionReasonCode.PROVIDER_TIMEOUT
+        if "not configured" in error_msg or "credentials" in error_msg:
+            return TransitionReasonCode.CREDENTIALS_NOT_CONFIGURED
+        return TransitionReasonCode.PROVIDER_UNREACHABLE
 
     async def _apply_provider_result(
         self,
@@ -242,7 +309,8 @@ class VerificationService:
         # Optimistic locking: version at read time
         expected_version = verification.version
 
-        verification.transition_to(result.state)
+        reason = _map_paytm_result_to_reason(result)
+        verification.transition_to(result.state, reason)
         verification.provider_order_id = result.provider_order_id
         if result.error_code:
             verification.error_code = result.error_code
@@ -278,7 +346,57 @@ class VerificationService:
             entity_id=verification.id,
             old_state=old_state.value,
             new_state=result.state.value,
-            details=f"order_id={result.order_id}, provider_order_id={result.provider_order_id}",
+            details=(
+                f"order_id={result.order_id}, "
+                f"provider_order_id={result.provider_order_id}, "
+                f"reason={reason.value}"
+            ),
+        )
+
+        # Create notification for the final state
+        if self._notification_service is not None:
+            await self._create_state_notification(verification, result.state, merchant_id, dto.amount_paise)
+
+    async def _create_state_notification(
+        self,
+        verification: VerificationRequest,
+        state: VerificationState,
+        merchant_id: str,
+        amount_paise: int,
+    ) -> None:
+        """Create notification based on the verification state."""
+        event_type_map = {
+            VerificationState.VERIFIED: NotificationEventType.PAYMENT_VERIFIED,
+            VerificationState.PENDING: NotificationEventType.PAYMENT_PENDING,
+            VerificationState.MISMATCH: NotificationEventType.PAYMENT_MISMATCH,
+            VerificationState.NOT_FOUND: NotificationEventType.TRANSACTION_NOT_FOUND,
+            VerificationState.POSSIBLE_DUPLICATE: NotificationEventType.POSSIBLE_DUPLICATE,
+            VerificationState.PROVIDER_UNAVAILABLE: NotificationEventType.PROVIDER_UNAVAILABLE,
+            VerificationState.UNVERIFIABLE: NotificationEventType.MANUAL_ATTENTION_REQUIRED,
+        }
+
+        event_type = event_type_map.get(state)
+        if event_type is None:
+            return
+
+        # Include TTS channel for important states
+        channels = [NotificationChannel.IN_APP, NotificationChannel.WEBSOCKET]
+        if state in (
+            VerificationState.VERIFIED,
+            VerificationState.PENDING,
+            VerificationState.MISMATCH,
+            VerificationState.NOT_FOUND,
+            VerificationState.POSSIBLE_DUPLICATE,
+            VerificationState.PROVIDER_UNAVAILABLE,
+        ):
+            channels.append(NotificationChannel.TTS)
+
+        await self._notification_service.create_verification_notifications(
+            merchant_id=merchant_id,
+            event_type=event_type,
+            order_id=verification.order_id,
+            amount_paise=amount_paise,
+            channels=channels,
         )
 
     async def _record_evidence(
