@@ -44,6 +44,7 @@ def _make_container():
     container.settings = Settings(
         database_url="postgresql+asyncpg://test:test@localhost/test",
         paytm_adapter_mode="mock",
+        jwt_secret_key="test_secret_key_do_not_use_in_production",
     )
 
     # Mock repositories — all awaited methods use AsyncMock so `await mock()`
