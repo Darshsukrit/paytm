@@ -1,1 +1,2 @@
-"""Domain entities — Merchant, VerificationRequest, Evidence, AuditLog."""
+"""Domain entities — Merchant, VerificationRequest, Evidence, AuditLog,
+Notification, User, WebhookEvent."""
