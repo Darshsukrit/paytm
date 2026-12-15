@@ -36,7 +36,6 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name="pk_users"),
     )
-    op.create_index("ix_users_merchant_id", "users", ["merchant_id"])
 
 
 def downgrade() -> None:
