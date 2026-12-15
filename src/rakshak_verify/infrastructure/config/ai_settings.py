@@ -10,6 +10,8 @@ import os
 from dataclasses import dataclass
 from typing import Optional
 
+from dotenv import dotenv_values
+
 
 @dataclass(frozen=True, slots=True)
 class AISettings:
@@ -45,28 +47,33 @@ class AISettings:
     @classmethod
     def from_environ(cls) -> "AISettings":
         """Load AI settings from environment variables with strict bounds."""
-        raw_timeout = float(os.getenv("GEMINI_TIMEOUT_SECONDS", "15.0"))
+        environment = {
+            key: value
+            for key, value in {**dotenv_values(".env"), **os.environ}.items()
+            if value is not None
+        }
+        raw_timeout = float(environment.get("GEMINI_TIMEOUT_SECONDS", "15.0"))
         if raw_timeout <= 0 or raw_timeout > 60:
             raise ValueError("GEMINI_TIMEOUT_SECONDS must be between 0 and 60")
 
-        raw_retries = int(os.getenv("GEMINI_MAX_RETRIES", "2"))
+        raw_retries = int(environment.get("GEMINI_MAX_RETRIES", "2"))
         if raw_retries < 0 or raw_retries > 3:
             raise ValueError("GEMINI_MAX_RETRIES must be between 0 and 3")
 
-        min_w = int(os.getenv("AI_MIN_IMAGE_WIDTH", "100"))
-        min_h = int(os.getenv("AI_MIN_IMAGE_HEIGHT", "100"))
+        min_w = int(environment.get("AI_MIN_IMAGE_WIDTH", "100"))
+        min_h = int(environment.get("AI_MIN_IMAGE_HEIGHT", "100"))
         if min_w <= 0 or min_h <= 0:
             raise ValueError("AI_MIN_IMAGE_WIDTH and AI_MIN_IMAGE_HEIGHT must be positive")
 
-        api_key = os.getenv("GEMINI_API_KEY")
+        api_key = environment.get("GEMINI_API_KEY")
         if api_key is not None and api_key.strip() == "":
             api_key = None
 
         return cls(
             gemini_api_key=api_key,
-            gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+            gemini_model=environment.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
             or "gemini-2.5-flash",
-            gemini_base_url=os.getenv(
+            gemini_base_url=environment.get(
                 "GEMINI_BASE_URL",
                 "https://generativelanguage.googleapis.com/v1beta",
             ).rstrip("/"),
