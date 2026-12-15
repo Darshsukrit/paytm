@@ -34,3 +34,8 @@ htmlcov/
 *.swp
 *.swo
 .DS_Store
+
+# Local package manager and type checker caches
+.pnpm-store/
+.mypy_cache/
+.ruff_cache/
