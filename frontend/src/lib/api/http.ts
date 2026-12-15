@@ -12,7 +12,7 @@ export async function parseErrorResponse(res: Response): Promise<ApiError> {
     type: body?.type || "about:blank",
     title: body?.title || res.statusText || "Request failed",
     status: body?.status || res.status,
-    detail: body?.detail ?? null,
+    detail: typeof body?.detail === "string" ? body.detail : body?.detail ? "Request validation failed" : null,
     instance: body?.instance ?? null,
   });
 }
