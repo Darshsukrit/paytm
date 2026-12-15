@@ -94,7 +94,9 @@ def client():
 class TestRegisterAPI:
     def test_register_success(self, client):
         container = _make_container()
-        _apply_overrides(container)
+        admin = _make_user()
+        admin.role = Role.ADMINISTRATOR
+        _apply_overrides(container, admin)
         container.register_user_use_case.return_value.execute.return_value = _make_user()
 
         response = client.post(
@@ -116,7 +118,9 @@ class TestRegisterAPI:
 
     def test_register_duplicate_username(self, client):
         container = _make_container()
-        _apply_overrides(container)
+        admin = _make_user()
+        admin.role = Role.ADMINISTRATOR
+        _apply_overrides(container, admin)
         container.register_user_use_case.return_value.execute.side_effect = ValueError(
             "Username already taken: alice"
         )
@@ -135,7 +139,9 @@ class TestRegisterAPI:
 
     def test_register_invalid_role(self, client):
         container = _make_container()
-        _apply_overrides(container)
+        admin = _make_user()
+        admin.role = Role.ADMINISTRATOR
+        _apply_overrides(container, admin)
 
         response = client.post(
             "/auth/register",
