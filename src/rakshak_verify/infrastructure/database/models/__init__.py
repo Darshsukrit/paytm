@@ -12,6 +12,9 @@ from rakshak_verify.infrastructure.database.models.verification_request import (
 
 __all__ = [
     "Base",
+    "CaseEvidenceModel",
+    "ExtractionModel",
+    "WebhookReceiptModel",
     "AuditLogModel",
     "EvidenceModel",
     "MerchantModel",
@@ -19,3 +22,9 @@ __all__ = [
     "UserModel",
     "VerificationRequestModel",
 ]
+
+from rakshak_verify.infrastructure.database.models.case_evidence import (
+    CaseEvidenceModel,
+    ExtractionModel,
+    WebhookReceiptModel,
+)
