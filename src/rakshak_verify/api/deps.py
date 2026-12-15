@@ -8,7 +8,8 @@ import time
 from typing import AsyncGenerator
 
 from argon2 import PasswordHasher
-from fastapi import HTTPException, Request, status
+from fastapi import HTTPException, Request, Security, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rakshak_verify.application.repositories import MerchantRepository, UserRepository
@@ -142,7 +143,13 @@ async def get_current_merchant(request: Request) -> Merchant:
     return db_merchant
 
 
-async def get_current_user(request: Request) -> User:
+_bearer_scheme = HTTPBearer(auto_error=False)
+
+
+async def get_current_user(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Security(_bearer_scheme),
+) -> User:
     """Authenticate via Bearer JWT in the Authorization header.
 
     Flow:
@@ -188,8 +195,13 @@ async def get_current_user(request: Request) -> User:
     async with get_session() as session:
         repo: UserRepository = container.user_repo(session)
         user: User | None = await repo.get_by_id(user_id)
+        merchant = (
+            await container.merchant_repo(session).get_by_id(user.merchant_id)
+            if user is not None
+            else None
+        )
 
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or merchant is None or not merchant.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or inactive user",
