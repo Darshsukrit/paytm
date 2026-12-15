@@ -44,6 +44,10 @@ class StateMachine:
     """
 
     @classmethod
+    def terminal_states(cls) -> FrozenSet[VerificationState]:
+        return _TERMINAL_STATES
+
+    @classmethod
     def allowed_transitions(cls) -> FrozenSet[TransitionRule]:
         rules: set[TransitionRule] = set()
         for current, targets in _ALLOWED_TRANSITIONS.items():
