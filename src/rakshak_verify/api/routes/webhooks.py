@@ -1,141 +1,114 @@
-"""Webhook endpoints — Paytm callback/event handling.
+"""Signed Paytm callbacks trigger a fresh authoritative status lookup."""
 
-Provides a secure endpoint for provider webhook delivery with:
-- Signature validation per provider specification
-- Idempotent event processing (event_id dedup)
-- Replay protection (timestamp window)
-- State machine-enforced transitions
-- Audit trail for every webhook processing step
-- 7111 - Webhook receive endpoint
-"""
-
-from __future__ import annotations
-
+import hashlib
 import json
-import logging
+from datetime import datetime, timezone
+from urllib.parse import parse_qsl
 
-from fastapi import APIRouter, Header, HTTPException, Request, status
+import paytmchecksum as PaytmChecksum
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from rakshak_verify.application.services.webhook_processor import WebhookProcessor
-from rakshak_verify.application.use_cases.reconcile_verification import (
-    ReconcileVerificationUseCase,
+from rakshak_verify.api.deps import get_container_dep, get_db_session
+from rakshak_verify.domain.exceptions import ChecksumValidationError
+from rakshak_verify.infrastructure.adapters.paytm.signatures import signed_body
+from rakshak_verify.infrastructure.database.models.case_evidence import WebhookReceiptModel
+from rakshak_verify.infrastructure.database.models.verification_request import (
+    VerificationRequestModel,
 )
-from rakshak_verify.infrastructure.dependencies import get_settings
+from rakshak_verify.infrastructure.database.repositories.cases import SqlAlchemyCaseRepository
+from rakshak_verify.infrastructure.di import Container
 
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
-logger = logging.getLogger(__name__)
 
 
-@router.post("/paytm", status_code=status.HTTP_200_OK)
+@router.post("/paytm")
 async def paytm_webhook(
     request: Request,
-    signature: str = Header(alias="SIGNATURE", default=""),
-    timestamp: str = Header(alias="X-Paytm-Timestamp", default=""),
-    x_paytm_partner_id: str = Header(alias="X-Paytm-Partner-Id", default=""),
-) -> dict:
-    """Paytm webhook receiver — handles ORDER_STATUS callbacks.
-
-    Validates:
-    - Provider signature (SIGNATURE header)
-    - Timestamp replay protection (X-Paytm-Timestamp)
-    - Merchant authentication (X-Paytm-Partner-Id)
-    - Idempotent event processing (event_id dedup)
-    - State machine-enforced transitions
-
-    Returns:
-    - status: "success" if event processed, "idempotent" if already processed,
-      "rejected" if validation failed
-    - verification_id: The associated verification request ID
-    - state: The current verification state after processing
-    """
-    # Parse the webhook body
-    raw_body = await request.body()
+    container: Container = Depends(get_container_dep),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, str]:
+    settings = container.settings
+    if (
+        settings.paytm_adapter_mode != "live"
+        or not settings.paytm_merchant_key
+        or not settings.paytm_merchant_id
+        or not settings.paytm_tenant_id
+    ):
+        raise HTTPException(503, "Paytm webhook integration is not configured")
+    raw = await request.body()
+    if len(raw) > 65536:
+        raise HTTPException(413, "Webhook payload is too large")
     try:
-        payload = json.loads(raw_body)
-    except json.JSONDecodeError as exc:
-        logger.error("Paytm webhook: invalid JSON body")
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid JSON payload",
-        ) from exc
-
-    merchant_id = payload.get("merchant_id", "")
-    event_id = payload.get("event_id", "") or payload.get("txn_id", "")
-
-    if not merchant_id or not event_id:
-        logger.error("Paytm webhook: missing merchant_id or event_id")
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Missing required fields: merchant_id, event_id",
-        )
-
-    # Get dependencies
-    from rakshak_verify.infrastructure.database.init_db import get_session
-    from rakshak_verify.infrastructure.database.repositories import (
-        SqlAlchemyAuditRepository,
-        SqlAlchemyEvidenceRepository,
-        SqlAlchemyMerchantRepository,
-        SqlAlchemyVerificationRepository,
-    )
-
-    session = get_session()
-    async with session() as db_session:
-        merchant_repo = SqlAlchemyMerchantRepository(db_session)
-        verification_repo = SqlAlchemyVerificationRepository(db_session)
-        evidence_repo = SqlAlchemyEvidenceRepository(db_session)
-        audit_repo = SqlAlchemyAuditRepository(db_session)
-
-        # Initialize reconcile use case
-        reconcile_use_case = ReconcileVerificationUseCase(
-            verification_repo=verification_repo,
-            merchant_repo=merchant_repo,
-            evidence_repo=evidence_repo,
-            audit_repo=audit_repo,
-        )
-
-        # Initialize webhook processor
-        settings = get_settings()
-        processor = WebhookProcessor(
-            verification_repo=verification_repo,
-            merchant_repo=merchant_repo,
-            evidence_repo=evidence_repo,
-            audit_repo=audit_repo,
-            reconcile_use_case=reconcile_use_case,
-            settings=settings,
-        )
-
-        # Process the webhook
-        result = await processor.process(
-            merchant_id=merchant_id,
-            event_id=event_id,
-            payload=payload,
-            signature=signature,
-            headers=dict(request.headers),
-        )
-
-        if result is None:
-            # Event rejected or already processed
-            # Check if it was idempotent (existing verification)
-            existing = await verification_repo.get_by_order_id_and_merchant(
-                payload.get("order_id", ""), merchant_id
+        content_type = request.headers.get("content-type", "").split(";")[0]
+        if content_type == "application/json":
+            payload = signed_body(raw.decode("utf-8"), settings.paytm_merchant_key)
+            mid, order_id = payload.get("mid"), payload.get("orderId")
+        elif content_type == "application/x-www-form-urlencoded":
+            pairs = parse_qsl(raw.decode("utf-8"), keep_blank_values=True, max_num_fields=100)
+            payload = dict(pairs)
+            if len(payload) != len(pairs):
+                raise ValueError("Duplicate form keys")
+            signature = payload.pop("CHECKSUMHASH", "")
+            if not signature or not PaytmChecksum.verifySignature(
+                payload, settings.paytm_merchant_key, signature
+            ):
+                raise ChecksumValidationError("Invalid signature")
+            mid, order_id = payload.get("MID"), payload.get("ORDERID")
+        else:
+            raise HTTPException(415, "Unsupported webhook content type")
+    except (ValueError, TypeError, UnicodeError, ChecksumValidationError) as exc:
+        raise HTTPException(401, "Invalid Paytm callback signature") from exc
+    if mid != settings.paytm_merchant_id or not isinstance(order_id, str) or not order_id:
+        raise HTTPException(401, "Invalid Paytm callback scope")
+    merchant_id = settings.paytm_tenant_id
+    merchant = await container.merchant_repo(session).get_by_id(merchant_id)
+    if merchant is None or not merchant.is_active:
+        raise HTTPException(401, "Inactive merchant")
+    cases = SqlAlchemyCaseRepository(session)
+    await cases.lock_merchant(merchant_id)
+    ids = list(
+        await session.scalars(
+            select(VerificationRequestModel.id)
+            .where(
+                VerificationRequestModel.merchant_id == merchant_id,
+                VerificationRequestModel.order_id == order_id,
             )
-            if existing:
-                return {
-                    "status": "idempotent",
-                    "verification_id": existing.id,
-                    "state": existing.state.value,
-                    "message": "Event already processed — no state change",
-                }
-            return {
-                "status": "rejected",
-                "verification_id": None,
-                "state": None,
-                "message": "Event rejected — signature or validation failed",
-            }
-
-        return {
-            "status": "success",
-            "verification_id": result.verification_id,
-            "state": result.state,
-            "message": "Event processed successfully",
-        }
+            .order_by(VerificationRequestModel.id)
+        )
+    )
+    if not ids:
+        # A signed notification may precede case creation. Nothing is falsely verified.
+        return {"status": "ignored"}
+    event_hash = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    processed = False
+    for case_id in ids:
+        receipt_id = hashlib.sha256(f"{merchant_id}:{case_id}:{event_hash}".encode()).hexdigest()
+        if await session.get(WebhookReceiptModel, receipt_id):
+            continue
+        case = await cases.lock_case(merchant_id, case_id)
+        if case is None:
+            continue
+        result = await container.verification_service(session).reconcile_existing(case)
+        if result.state in {"PROVIDER_UNAVAILABLE", "UNVERIFIABLE", "PENDING"}:
+            # Roll back so provider redelivery can retry the authoritative lookup.
+            raise HTTPException(503, "Provider confirmation is not yet available")
+        session.add(
+            WebhookReceiptModel(
+                id=receipt_id,
+                merchant_id=merchant_id,
+                case_id=case_id,
+                created_at=datetime.now(timezone.utc),
+            )
+        )
+        await container.audit_repo(session).create(
+            merchant_id=merchant_id,
+            action="webhook_reconciled",
+            entity_type="verification_request",
+            entity_id=case_id,
+            new_state=result.state,
+        )
+        processed = True
+    await session.flush()
+    return {"status": "processed" if processed else "idempotent"}
