@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { VerificationResultPanel } from "@/features/verify/components/result-panel";
 import { getVerifyClient } from "@/lib/api/verify-client";
-import { formatUtcTimestamp, truncateHash } from "@/lib/utils/format";
+import { formatUtcTimestamp } from "@/lib/utils/format";
 import { ApiError } from "@/types/error";
 
 export default function CaseDetailPage() {
@@ -81,7 +81,7 @@ export default function CaseDetailPage() {
         <div className="lg:col-span-6">
           <Card>
             <CardHeader>
-              <CardTitle>Evidence & hash chain</CardTitle>
+              <CardTitle>Uploaded evidence</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               {!data.evidence || data.evidence.length === 0 ? (
@@ -97,14 +97,11 @@ export default function CaseDetailPage() {
                           {ev.evidence_id}
                           {ev.filename ? ` · ${ev.filename}` : ""}
                         </span>
-                        <Badge tone={ev.chain_valid ? "emerald" : "rose"}>
-                          {ev.chain_valid ? "Chain valid" : "Chain invalid"}
-                        </Badge>
+                        <Badge tone="slate">Private evidence</Badge>
                       </div>
-                      <div className="grid grid-cols-2 gap-2 font-mono text-[11px] text-slate-600">
-                        <span>prev: {truncateHash(ev.previous_chain_hash)}</span>
-                        <span>chain: {truncateHash(ev.chain_hash)}</span>
-                      </div>
+                      <p className="break-all font-mono text-[11px] text-slate-600">
+                        SHA-256: {ev.sha256 || "Unavailable"}
+                      </p>
                       <p className="font-mono text-[11px] text-slate-400">
                         {formatUtcTimestamp(ev.created_at)}
                       </p>
@@ -122,11 +119,17 @@ export default function CaseDetailPage() {
               <CardTitle>Audit timeline</CardTitle>
             </CardHeader>
             <CardContent className="p-5 text-xs text-slate-500">
-              Audit timeline retrieval requires{" "}
-              <code className="font-mono">
-                GET /api/v1/verify/cases/{"{id}"}/audit
-              </code>{" "}
-              on the backend (not yet implemented).
+              {data.audit_events?.length ? (
+                <ol className="space-y-4">
+                  {data.audit_events.map((event) => (
+                    <li key={event.id} className="border-l-2 border-slate-200 pl-3">
+                      <p className="font-medium text-slate-900">{event.action.replaceAll("_", " ")}</p>
+                      {event.new_state && <p className="mt-1">{event.new_state}</p>}
+                      <time className="mt-1 block font-mono">{formatUtcTimestamp(event.created_at)}</time>
+                    </li>
+                  ))}
+                </ol>
+              ) : "No audit events recorded yet."}
             </CardContent>
           </Card>
         </div>
