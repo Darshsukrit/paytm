@@ -6,12 +6,11 @@ intelligence data transfer objects.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from decimal import Decimal
-from typing import Optional, List, Dict, Any, TypedDict
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Dict, List, Optional, TypedDict
 
 from pydantic import BaseModel, Field
-
 
 # ── Shield DTOs ──────────────────────────────────────────────────────────────
 
@@ -20,8 +19,12 @@ class PaymentContextInput(BaseModel):
     """Input for payment context analysis (Shield)."""
 
     merchant_id: str = Field(description="Merchant identifier")
-    input_type: str = Field(description='Input type: "sms" | "whatsapp" | "qr_context" | "beneficiary" | "amount"')
-    input_reference: str = Field(description="Reference to the original message/QR/beneficiary record")
+    input_type: str = Field(
+        description='Input type: "sms" | "whatsapp" | "qr_context" | "beneficiary" | "amount"'
+    )
+    input_reference: str = Field(
+        description="Reference to the original message/QR/beneficiary record"
+    )
     input_payload: Dict[str, Any] = Field(description="Raw message/QR/beneficiary data")
     consent: bool = Field(description="Whether user consent for analysis was obtained")
 
@@ -30,7 +33,9 @@ class RiskAssessmentOutput(BaseModel):
     """Output from Shield risk assessment."""
 
     risk_level: str = Field(description="LOW | MEDIUM | HIGH | INSUFFICIENT_INFORMATION")
-    risk_indicators: List[Dict[str, Any]] = Field(default_factory=list, description="Extracted risk indicators")
+    risk_indicators: List[Dict[str, Any]] = Field(
+        default_factory=list, description="Extracted risk indicators"
+    )
     explanation: str = Field(description="Human-readable explanation (advisory only)")
     rule_version: str = Field(default="v3", description="Rule version, e.g., v3")
     evaluated_at: str = Field(description="ISO timestamp")
@@ -49,7 +54,9 @@ class SmsAnalysisOutput(BaseModel):
     """Output from SMS message analysis (Shield)."""
 
     risk_level: str = Field(description="LOW | MEDIUM | HIGH | INSUFFICIENT_INFORMATION")
-    detected_indicators: List[Dict[str, Any]] = Field(default_factory=list, description="Extracted risk indicators")
+    detected_indicators: List[Dict[str, Any]] = Field(
+        default_factory=list, description="Extracted risk indicators"
+    )
     explanation: str = Field(description="Human-readable explanation (advisory only)")
     rule_version: str = Field(default="v3", description="Rule version")
     evaluated_at: str = Field(description="ISO timestamp")
@@ -86,8 +93,13 @@ class BeneficiaryIntelligenceOutput(BaseModel):
     """Output from beneficiary intelligence analysis (Shield)."""
 
     beneficiary_name: str = Field(description="Beneficiary name")
-    is_familiar: bool = Field(description="Whether beneficiary is previously seen for this merchant")
-    familiarity_signals: List[str] = Field(default_factory=list, description="Familiarity signals (e.g., previously_seen, new_beneficiary)")
+    is_familiar: bool = Field(
+        description="Whether beneficiary is previously seen for this merchant"
+    )
+    familiarity_signals: List[str] = Field(
+        default_factory=list,
+        description="Familiarity signals (e.g., previously_seen, new_beneficiary)",
+    )
     risk_level: str = Field(description="LOW | MEDIUM | HIGH | INSUFFICIENT_INFORMATION")
     explanation: str = Field(description="Human-readable explanation")
 
@@ -96,7 +108,9 @@ class AmountAnomalyOutput(BaseModel):
     """Output from amount anomaly analysis (Shield)."""
 
     amount_paise: int = Field(description="The amount under analysis in paise")
-    baseline_range_paise: Optional[str] = Field(default=None, description="Baseline range, e.g., '500-800' or None")
+    baseline_range_paise: Optional[str] = Field(
+        default=None, description="Baseline range, e.g., '500-800' or None"
+    )
     is_anomaly: bool = Field(description="Whether amount deviates from baseline")
     anomaly_level: str = Field(description="LOW | MEDIUM | HIGH | INSUFFICIENT_DATA")
     explanation: str = Field(description="Deterministic explanation")
@@ -118,7 +132,9 @@ class ComplaintReceipt(BaseModel):
 
     complaint_id: str = Field(description="Unique complaint identifier")
     customer_reference: str = Field(description="Customer reference/identifier")
-    status: str = Field(description="Current status", pattern=r"^(RECEIVED|CLASSIFIED|IN_PROGRESS|RESOLVED|CLOSED)$")
+    status: str = Field(
+        description="Current status", pattern=r"^(RECEIVED|CLASSIFIED|IN_PROGRESS|RESOLVED|CLOSED)$"
+    )
     submitted_at: str  # ISO timestamp
 
 
@@ -126,7 +142,9 @@ class ComplaintClassification(BaseModel):
     """Output from complaint classification (Resolve)."""
 
     complaint_category: str = Field(description="One of 8 categories")
-    transaction_id: Optional[str] = Field(default=None, description="Associated verification_request ID (optional)")
+    transaction_id: Optional[str] = Field(
+        default=None, description="Associated verification_request ID (optional)"
+    )
     amount_paise: Optional[int] = Field(default=None, description="Associated amount (optional)")
     timestamp: str = Field(description="When the transaction occurred")
     payment_channel: str = Field(description='e.g., "UPI", "IMPS", "NEFT", "RTGS", "CREDIT_CARD"')
@@ -145,7 +163,9 @@ class DisputeCaseOutput(BaseModel):
     current_state: str = Field(description="Current state RECEIVED → CLOSED")
     assigned_reviewer: str = Field(description="User ID of assigned reviewer", default="")
     approval_required: bool = Field(description="Whether approval is required", default=True)
-    resolution_proposal: Optional[Dict[str, Any]] = Field(default=None, description="AI-generated resolution proposal")
+    resolution_proposal: Optional[Dict[str, Any]] = Field(
+        default=None, description="AI-generated resolution proposal"
+    )
     created_at: str = Field(description="ISO timestamp")
     updated_at: str = Field(description="ISO timestamp")
 
@@ -182,7 +202,9 @@ class ApprovalAction(BaseModel):
     """Input for approval workflow (shared by Shield and Resolve)."""
 
     approver_id: str = Field(description="User ID of the approver")
-    action: str = Field(description='Action: "APPROVE" | "REJECT" | "REQUEST_MORE_INFO" | "ESCALATE"')
+    action: str = Field(
+        description='Action: "APPROVE" | "REJECT" | "REQUEST_MORE_INFO" | "ESCALATE"'
+    )
     reason: str = Field(description="Human-readable reason")
 
 
@@ -208,92 +230,66 @@ class AuditEventOutput(TypedDict):
     details: str  # Human-readable details
 
 
-# Evidence DTOs (for evidence service compatibility)
-
-class EvidenceRecordDTO(TypedDict):
-    """DTO for evidence record representation."""
-
-    evidence_id: str
-    merchant_id: str
-    verification_request_id: str
-    evidence_type: str  # "qr_analysis" | "sms_analysis" | "beneficiary_intelligence" | "amount_anomaly" | "other"
-    source_hash: str
-    chain_valid: bool
-    recorded_at: str
-    metadata: Dict[str, Any]
+# Verify DTOs are attribute-based records used by application services.
 
 
-class EvidenceResponseDTO(TypedDict):
-    """DTO for evidence response serialization."""
-
-    evidence_id: str
-    merchant_id: str
-    verification_request_id: str
-    evidence_type: str
-    source_hash: str
-    chain_valid: bool
-    recorded_at: str
-    metadata: Dict[str, Any]
-    download_url: Optional[str]
-
-
-# Verification DTOs (for verification service compatibility)
-
-class CreateVerificationResult(TypedDict):
-    """Result of verification creation."""
-
-    verification_id: str
-    status: str  # "PENDING" | "VERIFIED" | "MISMATCH" | "NOT_FOUND" | "POSSIBLE_DUPLICATE" | "UNVERIFIABLE" | "PROVIDER_UNAVAILABLE"
+@dataclass
+class VerifyRequestDTO:
+    order_id: str
     amount_paise: int
-    provider: str
-    transaction_id: str
-    verified_at: Optional[str]
+    callback_url: str | None = None
+    idempotency_key: str | None = None
 
 
-class GetVerificationResult(TypedDict):
-    """Result of verification retrieval."""
-
+@dataclass
+class VerifyResponseDTO:
     verification_id: str
     merchant_id: str
-    status: str
+    order_id: str
     amount_paise: int
-    provider: str
-    transaction_id: str
-    created_at: str
-    updated_at: Optional[str]
-    verified_at: Optional[str]
-    evidence_id: Optional[str]
+    state: str
+    created_at: datetime
+    updated_at: datetime
+    version: int
+    is_simulated: bool = True
+    provider_order_id: str | None = None
+    error_code: str | None = None
+    error_message: str | None = None
+    last_transition_reason: str | None = None
 
 
-class GetEvidenceResult(TypedDict):
-    """Result of evidence retrieval."""
-
+@dataclass
+class EvidenceRecordDTO:
     evidence_id: str
     verification_id: str
-    evidence_type: str
-    source_hash: str
+    previous_chain_hash: str
+    request_hash: str
+    response_hash: str
+    chain_hash: str
+    created_at: datetime
     chain_valid: bool
-    recorded_at: str
-    metadata: Dict[str, Any]
 
 
-class VerifyRequestDTO(TypedDict):
-    """Input for verification request creation."""
-
-    merchant_id: str
-    amount_paise: int
-    provider: str
-    transaction_id: str
-    reference_id: str
-
-
-class VerifyResponseDTO(TypedDict):
-    """Output for verification response."""
-
+@dataclass
+class EvidenceResponseDTO:
     verification_id: str
-    status: str
-    amount_paise: int
-    provider: str
-    transaction_id: str
-    verified: bool
-    evidence_id: Optional[str]
+    chain_valid: bool
+    chain_length: int
+    records: list[EvidenceRecordDTO]
+
+
+@dataclass
+class CreateVerificationResult:
+    verification: VerifyResponseDTO
+    evidence: EvidenceRecordDTO | None = None
+    state_changed: bool = False
+
+
+@dataclass
+class GetVerificationResult:
+    verification: VerifyResponseDTO | None = None
+
+
+@dataclass
+class GetEvidenceResult:
+    evidence: EvidenceResponseDTO | None = None
