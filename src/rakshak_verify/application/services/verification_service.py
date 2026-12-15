@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from dataclasses import asdict
 from typing import Optional
 
 from rakshak_verify.application.dto import (
@@ -25,7 +26,6 @@ from rakshak_verify.application.repositories import (
     AuditRepository,
     EvidenceRepository,
     MerchantRepository,
-    NotificationRepository,
     VerificationRepository,
 )
 from rakshak_verify.application.services.notification_service import NotificationService
@@ -46,6 +46,7 @@ from rakshak_verify.domain.services.paytm_adapter_protocol import (
     PaytmAdapterResult,
     PaytmOrderStatusRequest,
 )
+from rakshak_verify.domain.services.reconciliation_engine import ReconciliationEngine
 from rakshak_verify.domain.value_objects.idempotency_key import IdempotencyKey
 from rakshak_verify.domain.value_objects.money import Money
 from rakshak_verify.domain.value_objects.verification_state import (
@@ -66,6 +67,7 @@ def _dto_from_verification(v: VerificationRequest) -> VerifyResponseDTO:
         created_at=v.created_at,
         updated_at=v.updated_at,
         version=v.version,
+        is_simulated=v.is_simulated,
         provider_order_id=v.provider_order_id,
         error_code=v.error_code,
         error_message=v.error_message,
@@ -90,25 +92,6 @@ def _hash_value(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _map_paytm_result_to_reason(result: PaytmAdapterResult) -> TransitionReasonCode:
-    """Map Paytm adapter result to a transition reason code."""
-    if result.state == VerificationState.VERIFIED:
-        return TransitionReasonCode.PROVIDER_CONFIRMED_SUCCESS
-    elif result.state == VerificationState.MISMATCH:
-        if result.error_code == "ORDER_MISMATCH":
-            return TransitionReasonCode.AMOUNT_MISMATCH
-        elif result.error_code == "USER_REQUESTED_REFUND":
-            return TransitionReasonCode.REFUND_DETECTED
-        return TransitionReasonCode.STATUS_MISMATCH
-    elif result.state == VerificationState.NOT_FOUND:
-        return TransitionReasonCode.PROVIDER_NO_RECORD
-    elif result.state == VerificationState.PENDING:
-        return TransitionReasonCode.PROVIDER_REPORTED_PENDING
-    elif result.state == VerificationState.UNVERIFIABLE:
-        return TransitionReasonCode.UNKNOWN_PROVIDER_STATUS
-    return TransitionReasonCode.INSUFFICIENT_EVIDENCE
-
-
 class VerificationService:
     """Orchestrates create/get/evidence for verification requests."""
 
@@ -120,6 +103,7 @@ class VerificationService:
         audit_repo: AuditRepository,
         paytm_adapter: PaytmAdapterProtocol,
         notification_service: Optional[NotificationService] = None,
+        is_simulated: bool = True,
     ) -> None:
         self._merchant_repo = merchant_repo
         self._verification_repo = verification_repo
@@ -127,11 +111,13 @@ class VerificationService:
         self._audit_repo = audit_repo
         self._paytm = paytm_adapter
         self._notification_service = notification_service
+        self._is_simulated = is_simulated
 
     async def create_verification(
         self,
         merchant_id: str,
         dto: VerifyRequestDTO,
+        query_provider: bool = True,
     ) -> CreateVerificationResult:
         """Create a verification request, query Paytm, and persist evidence.
 
@@ -150,6 +136,7 @@ class VerificationService:
             key = IdempotencyKey(dto.idempotency_key)
             existing = await self._verification_repo.get_by_idempotency_key(key, merchant_id)
             if existing is not None:
+                self._require_same_payload(existing, dto)
                 return CreateVerificationResult(
                     verification=_dto_from_verification(existing),
                     state_changed=False,
@@ -166,13 +153,19 @@ class VerificationService:
             idempotency_key=idempotency_key,  # type: ignore[arg-type]
             callback_url=dto.callback_url,
         )
+        verification.is_simulated = self._is_simulated
         try:
             await self._verification_repo.create(verification)
         except DuplicateRequest:
+            if idempotency_key is None:
+                raise
             # Another concurrent request created the same idempotency key.
             # Return the existing result for idempotent behavior.
-            existing = await self._verification_repo.get_by_idempotency_key(key, merchant_id)
+            existing = await self._verification_repo.get_by_idempotency_key(
+                idempotency_key, merchant_id
+            )
             if existing is not None:
+                self._require_same_payload(existing, dto)
                 return CreateVerificationResult(
                     verification=_dto_from_verification(existing),
                     state_changed=False,
@@ -187,6 +180,11 @@ class VerificationService:
             new_state=VerificationState.PENDING.value,
             details=f"order_id={dto.order_id}, amount_paise={dto.amount_paise}",
         )
+
+        if not query_provider:
+            return CreateVerificationResult(
+                verification=_dto_from_verification(verification), state_changed=True
+            )
 
         # Create notification for verification request received
         if self._notification_service is not None:
@@ -227,16 +225,19 @@ class VerificationService:
             evidence_dto = await self._record_evidence(
                 verification,
                 previous_hash=await self._evidence_repo.get_latest_chain_hash(verification.id),
-                request_hash=_hash_value(json.dumps(paytm_request.__dict__, sort_keys=True)),
+                request_hash=_hash_value(json.dumps(asdict(paytm_request), sort_keys=True)),
                 response_hash="",
-                raw_request=json.dumps(paytm_request.__dict__, sort_keys=True),
+                raw_request=json.dumps(asdict(paytm_request), sort_keys=True),
                 raw_response="",
                 merchant_id=merchant_id,
             )
             # Create notification for provider unavailable
             if self._notification_service is not None:
                 await self._create_state_notification(
-                    verification, VerificationState.PROVIDER_UNAVAILABLE, merchant_id, dto.amount_paise
+                    verification,
+                    VerificationState.PROVIDER_UNAVAILABLE,
+                    merchant_id,
+                    dto.amount_paise,
                 )
             return CreateVerificationResult(
                 verification=_dto_from_verification(verification),
@@ -263,10 +264,10 @@ class VerificationService:
             evidence_dto = await self._record_evidence(
                 verification,
                 previous_hash=await self._evidence_repo.get_latest_chain_hash(verification.id),
-                request_hash=_hash_value(json.dumps(paytm_request.__dict__, sort_keys=True)),
+                request_hash=_hash_value(json.dumps(asdict(paytm_request), sort_keys=True)),
                 response_hash="",
-                raw_request=json.dumps(paytm_request.__dict__, sort_keys=True),
-                raw_response=str(exc),
+                raw_request=json.dumps(asdict(paytm_request), sort_keys=True),
+                raw_response="Provider evidence could not be validated",
                 merchant_id=merchant_id,
             )
             # Create notification for manual attention required
@@ -309,13 +310,12 @@ class VerificationService:
         # Optimistic locking: version at read time
         expected_version = verification.version
 
-        reason = _map_paytm_result_to_reason(result)
-        verification.transition_to(result.state, reason)
+        new_state, reason = ReconciliationEngine.reconcile(verification, result)
+        if new_state != old_state:
+            verification.transition_to(new_state, reason)
         verification.provider_order_id = result.provider_order_id
-        if result.error_code:
-            verification.error_code = result.error_code
-        if result.error_message:
-            verification.error_message = result.error_message
+        verification.error_code = result.error_code
+        verification.error_message = result.error_message
 
         await self._verification_repo.update(verification, expected_version=expected_version)
 
@@ -345,7 +345,7 @@ class VerificationService:
             entity_type="verification_request",
             entity_id=verification.id,
             old_state=old_state.value,
-            new_state=result.state.value,
+            new_state=verification.state.value,
             details=(
                 f"order_id={result.order_id}, "
                 f"provider_order_id={result.provider_order_id}, "
@@ -355,7 +355,67 @@ class VerificationService:
 
         # Create notification for the final state
         if self._notification_service is not None:
-            await self._create_state_notification(verification, result.state, merchant_id, dto.amount_paise)
+            await self._create_state_notification(
+                verification, verification.state, merchant_id, verification.amount.paise
+            )
+
+    @staticmethod
+    def _require_same_payload(existing: VerificationRequest, dto: VerifyRequestDTO) -> None:
+        if (existing.order_id, existing.amount.paise, existing.callback_url) != (
+            dto.order_id,
+            dto.amount_paise,
+            dto.callback_url,
+        ):
+            raise DuplicateRequest("Idempotency key already used with a different payload")
+
+    async def reconcile_existing(
+        self, verification: VerificationRequest, candidate_claims: dict[str, object] | None = None
+    ) -> VerifyResponseDTO:
+        """Recheck an owned, locked case using authoritative provider data."""
+        if verification.is_terminal():
+            return _dto_from_verification(verification)
+        verification.is_simulated = self._is_simulated
+        request = PaytmOrderStatusRequest(
+            order_id=verification.order_id,
+            amount_paise=verification.amount.paise,
+            merchant_id=verification.merchant_id,
+        )
+        try:
+            result = await self._paytm.query_order_status(request)
+        except ProviderUnavailableError as exc:
+            result = PaytmAdapterResult(
+                request.order_id,
+                VerificationState.PROVIDER_UNAVAILABLE,
+                None,
+                None,
+                self._map_unavailable_to_reason(exc).value,
+                "Provider is unavailable",
+                json.dumps(asdict(request)),
+                "",
+            )
+        except (ProviderResponseError, ChecksumValidationError) as exc:
+            result = PaytmAdapterResult(
+                request.order_id,
+                VerificationState.UNVERIFIABLE,
+                None,
+                None,
+                "CHECKSUM_VALIDATION_FAILED"
+                if isinstance(exc, ChecksumValidationError)
+                else "PROVIDER_RESPONSE_MALFORMED",
+                "Provider evidence could not be validated",
+                json.dumps(asdict(request)),
+                "",
+            )
+        comparison = ReconciliationEngine.compare_claims(candidate_claims or {}, result)
+        await self._apply_provider_result(verification, result, verification.merchant_id)
+        await self._audit_repo.create(
+            merchant_id=verification.merchant_id,
+            action="claims_reconciled",
+            entity_type="verification_request",
+            entity_id=verification.id,
+            details=json.dumps(comparison, sort_keys=True),
+        )
+        return _dto_from_verification(verification)
 
     async def _create_state_notification(
         self,
