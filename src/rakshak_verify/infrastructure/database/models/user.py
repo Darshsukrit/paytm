@@ -33,6 +33,7 @@ class UserModel(Base):
     )
 
     def to_entity(self) -> "User":
+        from rakshak_verify.domain.entities.user import User
         from rakshak_verify.domain.value_objects.role import Role
 
         return User(
