@@ -77,12 +77,15 @@ class Container:
 
     async def shutdown(self) -> None:
         """Close database engine. Call at app shutdown."""
+        if isinstance(self._paytm_adapter, PaytmAdapter):
+            await self._paytm_adapter.aclose()
         await close_db()
 
     def _build_paytm_adapter(self) -> PaytmAdapterProtocol:
         if self.settings.paytm_adapter_mode == "live":
             return PaytmAdapter(
                 merchant_id=self.settings.paytm_merchant_id or "",
+                tenant_id=self.settings.paytm_tenant_id,
                 merchant_key=self.settings.paytm_merchant_key,
                 base_url=self.settings.paytm_base_url,
                 order_status_path=self.settings.paytm_order_status_path,
@@ -128,6 +131,7 @@ class Container:
             evidence_repo=self.evidence_repo(session),
             audit_repo=self.audit_repo(session),
             paytm_adapter=self._paytm_adapter,
+            is_simulated=self.settings.paytm_adapter_mode == "mock",
             notification_service=self.notification_service(session),
         )
 
