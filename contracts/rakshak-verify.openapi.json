@@ -1,0 +1,3380 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Paytm Rakshak Verify",
+    "description": "Cryptographically certain payment verification backend",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "summary": "Register User",
+        "description": "Provision users within the authenticated administrator's tenant.",
+        "operationId": "register_user_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Login",
+        "description": "Authenticate with username + password and issue a JWT access token.",
+        "operationId": "login_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "summary": "Get Me",
+        "description": "Return the currently authenticated user.",
+        "operationId": "get_me_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Logout",
+        "description": "Stateless logout — the client discards the JWT. No server-side session to invalidate.",
+        "operationId": "logout_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/verify/cases": {
+      "post": {
+        "tags": [
+          "Verify cases"
+        ],
+        "summary": "Create Case",
+        "operationId": "create_case_api_v1_verify_cases_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload.",
+              "title": "Idempotency-Key"
+            },
+            "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCaseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Verify cases"
+        ],
+        "summary": "List Cases",
+        "operationId": "list_cases_api_v1_verify_cases_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/verify/cases/{case_id}": {
+      "get": {
+        "tags": [
+          "Verify cases"
+        ],
+        "summary": "Get Case",
+        "operationId": "get_case_api_v1_verify_cases__case_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/verify/cases/{case_id}/evidence": {
+      "post": {
+        "tags": [
+          "Verify cases"
+        ],
+        "summary": "Upload Evidence",
+        "operationId": "upload_evidence_api_v1_verify_cases__case_id__evidence_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_evidence_api_v1_verify_cases__case_id__evidence_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rakshak_verify__api__schemas__cases__EvidenceResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/verify/cases/{case_id}/analyze": {
+      "post": {
+        "tags": [
+          "Verify cases"
+        ],
+        "summary": "Analyze Case",
+        "operationId": "analyze_case_api_v1_verify_cases__case_id__analyze_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload.",
+              "title": "Idempotency-Key"
+            },
+            "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyzeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/verify/cases/{case_id}/audit": {
+      "get": {
+        "tags": [
+          "Verify cases"
+        ],
+        "summary": "Case Audit",
+        "operationId": "case_audit_api_v1_verify_cases__case_id__audit_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/paytm": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Paytm Webhook",
+        "operationId": "paytm_webhook_webhooks_paytm_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Paytm Webhook Webhooks Paytm Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/verify": {
+      "post": {
+        "summary": "Create Verification",
+        "description": "Create a payment verification request.\n\nQueries the Paytm provider, transitions the verification state,\nand records a cryptographic evidence link.",
+        "operationId": "create_verification_v1_verify_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/verify/{verification_id}": {
+      "get": {
+        "summary": "Get Verification",
+        "description": "Retrieve a verification request with merchant-level tenant isolation.",
+        "operationId": "get_verification_v1_verify__verification_id__get",
+        "parameters": [
+          {
+            "name": "verification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Verification ID",
+              "title": "Verification Id"
+            },
+            "description": "Verification ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationGetResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/verify/{verification_id}/evidence": {
+      "get": {
+        "summary": "Get Evidence",
+        "description": "Retrieve the evidence chain with read-time integrity verification.\n\nEvery link's chain_hash is recomputed and compared to the stored value.\nchain_valid is false if any link fails verification.",
+        "operationId": "get_evidence_v1_verify__verification_id__evidence_get",
+        "parameters": [
+          {
+            "name": "verification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Verification ID",
+              "title": "Verification Id"
+            },
+            "description": "Verification ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rakshak_verify__api__schemas__verify__EvidenceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "List Notifications",
+        "description": "List notifications for the current user's merchant.",
+        "operationId": "list_notifications_notifications_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/read": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mark Notification Read",
+        "description": "Mark a notification as read (delivered).",
+        "operationId": "mark_notification_read_notifications_read_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkReadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/shield/analyze": {
+      "post": {
+        "tags": [
+          "shield"
+        ],
+        "summary": "Analyze Payment Context",
+        "description": "Analyze payment context for consumer protection risks.\n\nSupported input types via input_type field:\n- \"sms\": SMS text message analysis for suspicious indicators\n- \"qr_context\": QR code data analysis\n- \"beneficiary\": Beneficiary familiarity intelligence\n- \"amount\": Amount anomaly analysis\n\nAll outputs are advisory only — never independently confirms or authorizes\na payment. AI provider must not return authoritative financial risk decision.\n\nArgs:\n    input_data: Payment context input with merchant_id, input_type,\n        input_reference, input_payload, and consent\n    service: Injected ShieldService dependency\n\nReturns:\n    Risk assessment with risk level, extracted indicators, and advisory explanation",
+        "operationId": "analyze_payment_context_shield_analyze_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentContextInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskAssessmentOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/shield/sms/analyze": {
+      "post": {
+        "tags": [
+          "shield"
+        ],
+        "summary": "Analyze Sms Suspicious Indicators",
+        "description": "Analyze SMS message for suspicious indicators.\n\nExtracts structured suspicious indicators from SMS text:\n- Urgency/pressure language\n- Coercion/threats\n- Suspicious collect-payment language\n- Impersonation claims\n- Unusual beneficiary instructions\n- Advance payment requests\n- Unusual/large amount references\n\nAll indications are advisory only. AI provider must not return authoritative\nfinancial risk decision. All extracted data is untrusted and requires further\nvalidation.\n\nArgs:\n    input_data: SMS analysis input with merchant_id, sms_text, and consent\n    service: Injected ShieldService dependency\n\nReturns:\n    Risk level, detected indicators, and advisory explanation",
+        "operationId": "analyze_sms_suspicious_indicators_shield_sms_analyze_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmsAnalysisInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmsAnalysisOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/shield/qr/analyze": {
+      "post": {
+        "tags": [
+          "shield"
+        ],
+        "summary": "Analyze Qr Code",
+        "description": "Analyze QR code data for consumer protection.\n\nExtracts payment intent, VPA, beneficiary info, amount, currency,\ntransaction reference, and validation status from QR code data.\n\nSafety guarantees:\n- Never opens arbitrary QR URLs\n- Never initiates payment operations\n- Malformed/suspicious QR data → UNSAFE/MALFORMED status, not silently accepted\n- All extracted data is untrusted and requires further validation\n- QR parsing does not establish beneficiary authenticity or payment confirmation\n\nArgs:\n    input_data: QR analysis input with merchant_id, qr_data, and optional filename\n    service: Injected ShieldService dependency\n\nReturns:\n    QR analysis result with payment intent, VPA, beneficiary info, amount,\n    currency, transaction reference, and validation status",
+        "operationId": "analyze_qr_code_shield_qr_analyze_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QrAnalysisInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QrAnalysisOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/shield/risk/{analysis_id}": {
+      "get": {
+        "tags": [
+          "shield"
+        ],
+        "summary": "Get Risk Assessment",
+        "description": "Retrieve a previously computed risk assessment.\n\nArgs:\n    analysis_id: The analysis request ID\n    service: Injected ShieldService dependency\n\nReturns:\n    Risk assessment data if found, or 404 if not found",
+        "operationId": "get_risk_assessment_shield_risk__analysis_id__get",
+        "parameters": [
+          {
+            "name": "analysis_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Analysis Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Risk Assessment Shield Risk  Analysis Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resolve/complaint": {
+      "post": {
+        "tags": [
+          "resolve"
+        ],
+        "summary": "Submit Complaint",
+        "description": "Submit a complaint intake record (text or voice recording).\n\nSupported input types:\n- Text complaint via customer_text_or_voice_ref\n- Voice recording via Sarvam STT integration (where credentials available)\n\nArgs:\n    input_data: Complaint submission with merchant_id, customer_text_or_voice_ref, and consent\n    service: Injected ResolveService dependency\n\nReturns:\n    Complaint receipt with complaint ID and initial status",
+        "operationId": "submit_complaint_resolve_complaint_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComplaintSubmission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplaintReceipt"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resolve/classify": {
+      "post": {
+        "tags": [
+          "resolve"
+        ],
+        "summary": "Classify Complaint",
+        "description": "Classify a submitted complaint into one of 8 categories.\n\nUses deterministic rule-based classification — AI classification layer may\npropose a category but must validate all extracted fields before classification.\n\nDo not invent missing transaction identifiers. Do not claim that a transaction\nwas located merely because an AI model extracted a plausible reference number.\n\nArgs:\n    input_data: Complaint submission (merchant_id, customer_text_or_voice_ref, consent)\n    service: Injected ResolveService dependency\n\nReturns:\n    Complaint classification with category and associated transaction info",
+        "operationId": "classify_complaint_resolve_classify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComplaintSubmission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplaintClassification"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resolve/case": {
+      "post": {
+        "tags": [
+          "resolve"
+        ],
+        "summary": "Create Dispute Case",
+        "description": "Create a new dispute case with initial state RECEIVED.\n\nReuses existing Verify transaction records and evidence system.\nDoes not create a separate transaction ledger.\n\nArgs:\n    merchant_id: The merchant identifier\n    customer_reference: Customer's reference/identifier\n    complaint_category: The complaint category (from classification)\n    original_complaint: The original complaint text\n    associated_verification_id: FK → verification_requests.id\n    service: Injected ResolveService dependency\n\nReturns:\n    Dispute case output with initial state and metadata",
+        "operationId": "create_dispute_case_resolve_case_post",
+        "parameters": [
+          {
+            "name": "merchant_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Merchant Id"
+            }
+          },
+          {
+            "name": "customer_reference",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Customer Reference"
+            }
+          },
+          {
+            "name": "complaint_category",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Complaint Category"
+            }
+          },
+          {
+            "name": "original_complaint",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Original Complaint"
+            }
+          },
+          {
+            "name": "associated_verification_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Associated Verification Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeCaseOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resolve/case/{case_id}/state": {
+      "put": {
+        "tags": [
+          "resolve"
+        ],
+        "summary": "Transition Dispute State",
+        "description": "Transition a dispute case to a new state (enforces legal transitions).\n\nEnforces explicit legal transitions through the 12-state machine.\nUnauthorized or ambiguous transitions are rejected.\n\nArgs:\n    case_id: The dispute case ID\n    new_state: The target state\n    actor: The actor performing the transition (user ID)\n    reason: The reason for the transition\n    service: Injected ResolveService dependency\n\nReturns:\n    Success/failure status",
+        "operationId": "transition_dispute_state_resolve_case__case_id__state_put",
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          },
+          {
+            "name": "new_state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DisputeState"
+            }
+          },
+          {
+            "name": "actor",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Actor"
+            }
+          },
+          {
+            "name": "reason",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reason"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Transition Dispute State Resolve Case  Case Id  State Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resolve/case/{case_id}": {
+      "get": {
+        "tags": [
+          "resolve"
+        ],
+        "summary": "Get Dispute Case",
+        "description": "Retrieve a dispute case with full metadata.\n\nArgs:\n    case_id: The dispute case ID\n    service: Injected ResolveService dependency\n\nReturns:\n    Dispute case output with current state and metadata",
+        "operationId": "get_dispute_case_resolve_case__case_id__get",
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeCaseOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resolve/case/{case_id}/policy": {
+      "get": {
+        "tags": [
+          "resolve"
+        ],
+        "summary": "Evaluate Dispute Policy",
+        "description": "Evaluate applicable RBI policy for a dispute case.\n\nIntegrates the versioned policy engine with effective dates, TAT calculations,\nand compensation conditions.\n\nArgs:\n    case_id: The dispute case ID\n    service: Injected ResolveService dependency\n\nReturns:\n    Policy evaluation result with result (APPROVE/REJECT/MANUAL_REVIEW)\n    and TAT deadline",
+        "operationId": "evaluate_dispute_policy_resolve_case__case_id__policy_get",
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyEvaluationOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resolve/case/{case_id}/approval": {
+      "post": {
+        "tags": [
+          "resolve"
+        ],
+        "summary": "Approve Resolution",
+        "description": "Process human approval for a resolution proposal.\n\nMandatory human approval for consequential operations where authorization\nor liability is uncertain. Enforce reviewer permissions. Record approval\nreason, timestamp and outcome. Prevent unauthorized self-approval where\nseparation of duties is required. Every approval decision creates an audit event.\n\nArgs:\n    case_id: The dispute case ID\n    approval_action: The approval action (approver_id, action, reason)\n    service: Injected ResolveService dependency\n\nReturns:\n    Approval outcome with new state and updated timestamp",
+        "operationId": "approve_resolution_resolve_case__case_id__approval_post",
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalOutcome"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resolve/case/{case_id}/history": {
+      "get": {
+        "tags": [
+          "resolve"
+        ],
+        "summary": "Get Case History",
+        "description": "Retrieve the full audit trail/history for a dispute case.\n\nSupports appropriate events: Complaint received. Complaint classified.\nAdditional information requested. Case under review. Resolution proposed.\nApproval required. Case escalated. Case resolved. Case closed.\n\nArgs:\n    case_id: The dispute case ID\n    service: Injected ResolveService dependency\n\nReturns:\n    Case history with state transitions, approvals, escalations, policy evaluations",
+        "operationId": "get_case_history_resolve_case__case_id__history_get",
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Case History Resolve Case  Case Id  History Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "description": "Liveness/readiness probe.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AnalysisResponse": {
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/CaseResponse"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ExtractionMetadata"
+          },
+          "candidate_claims": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Claims"
+          },
+          "untrusted": {
+            "type": "boolean",
+            "const": true,
+            "title": "Untrusted",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "case",
+          "metadata"
+        ],
+        "title": "AnalysisResponse"
+      },
+      "AnalyzeRequest": {
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Evidence Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "evidence_id"
+        ],
+        "title": "AnalyzeRequest"
+      },
+      "ApprovalAction": {
+        "properties": {
+          "approver_id": {
+            "type": "string",
+            "title": "Approver Id",
+            "description": "User ID of the approver"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action",
+            "description": "Action: \"APPROVE\" | \"REJECT\" | \"REQUEST_MORE_INFO\" | \"ESCALATE\""
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Human-readable reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approver_id",
+          "action",
+          "reason"
+        ],
+        "title": "ApprovalAction",
+        "description": "Input for approval workflow (shared by Shield and Resolve)."
+      },
+      "ApprovalOutcome": {
+        "properties": {
+          "approved": {
+            "type": "boolean",
+            "title": "Approved",
+            "description": "Whether approval was granted"
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome",
+            "description": "Outcome: approved/rejected/info_requested/escalated"
+          },
+          "new_state": {
+            "type": "string",
+            "title": "New State",
+            "description": "Resulting state string"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At",
+            "description": "ISO timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approved",
+          "outcome",
+          "new_state",
+          "updated_at"
+        ],
+        "title": "ApprovalOutcome",
+        "description": "Output from approval workflow (shared by Shield and Resolve)."
+      },
+      "AuditEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "entity_type": {
+            "type": "string",
+            "title": "Entity Type"
+          },
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "old_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old State"
+          },
+          "new_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New State"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "entity_type",
+          "entity_id",
+          "old_state",
+          "new_state",
+          "created_at",
+          "details"
+        ],
+        "title": "AuditEvent"
+      },
+      "AuditResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEvent"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "limit",
+          "offset"
+        ],
+        "title": "AuditResponse"
+      },
+      "Body_upload_evidence_api_v1_verify_cases__case_id__evidence_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_evidence_api_v1_verify_cases__case_id__evidence_post"
+      },
+      "CaseListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CaseResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "limit",
+          "offset"
+        ],
+        "title": "CaseListResponse"
+      },
+      "CaseResponse": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "merchant_id": {
+            "type": "string",
+            "title": "Merchant Id"
+          },
+          "is_simulated": {
+            "type": "boolean",
+            "title": "Is Simulated",
+            "default": false
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/rakshak_verify__api__schemas__cases__EvidenceResponse"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "extracted_claim": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extracted Claim"
+          },
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          },
+          "currency": {
+            "type": "string",
+            "const": "INR",
+            "title": "Currency",
+            "default": "INR"
+          },
+          "state": {
+            "$ref": "#/components/schemas/VerificationState"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "last_transition_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Transition Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "merchant_id",
+          "order_id",
+          "amount_paise",
+          "state",
+          "created_at",
+          "updated_at",
+          "version"
+        ],
+        "title": "CaseResponse"
+      },
+      "ComplaintClassification": {
+        "properties": {
+          "complaint_category": {
+            "type": "string",
+            "title": "Complaint Category",
+            "description": "One of 8 categories"
+          },
+          "transaction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transaction Id",
+            "description": "Associated verification_request ID (optional)"
+          },
+          "amount_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Paise",
+            "description": "Associated amount (optional)"
+          },
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp",
+            "description": "When the transaction occurred"
+          },
+          "payment_channel": {
+            "type": "string",
+            "title": "Payment Channel",
+            "description": "e.g., \"UPI\", \"IMPS\", \"NEFT\", \"RTGS\", \"CREDIT_CARD\""
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence",
+            "description": "0.0 to 1.0, informational only",
+            "default": 1.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "complaint_category",
+          "timestamp",
+          "payment_channel"
+        ],
+        "title": "ComplaintClassification",
+        "description": "Output from complaint classification (Resolve)."
+      },
+      "ComplaintReceipt": {
+        "properties": {
+          "complaint_id": {
+            "type": "string",
+            "title": "Complaint Id",
+            "description": "Unique complaint identifier"
+          },
+          "customer_reference": {
+            "type": "string",
+            "title": "Customer Reference",
+            "description": "Customer reference/identifier"
+          },
+          "status": {
+            "type": "string",
+            "pattern": "^(RECEIVED|CLASSIFIED|IN_PROGRESS|RESOLVED|CLOSED)$",
+            "title": "Status",
+            "description": "Current status"
+          },
+          "submitted_at": {
+            "type": "string",
+            "title": "Submitted At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "complaint_id",
+          "customer_reference",
+          "status",
+          "submitted_at"
+        ],
+        "title": "ComplaintReceipt",
+        "description": "Receipt for complaint submission (Resolve)."
+      },
+      "ComplaintSubmission": {
+        "properties": {
+          "merchant_id": {
+            "type": "string",
+            "title": "Merchant Id",
+            "description": "Merchant identifier"
+          },
+          "customer_text_or_voice_ref": {
+            "type": "string",
+            "title": "Customer Text Or Voice Ref",
+            "description": "Text or voice recording reference"
+          },
+          "consent": {
+            "type": "boolean",
+            "title": "Consent",
+            "description": "Whether user consent for analysis was obtained"
+          }
+        },
+        "type": "object",
+        "required": [
+          "merchant_id",
+          "customer_text_or_voice_ref",
+          "consent"
+        ],
+        "title": "ComplaintSubmission",
+        "description": "Input for complaint submission (Resolve)."
+      },
+      "CreateCaseRequest": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9@_.-]+$",
+            "title": "Order Id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Amount Paise"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "order_id",
+          "amount_paise"
+        ],
+        "title": "CreateCaseRequest"
+      },
+      "DisputeCaseOutput": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id",
+            "description": "Dispute case ID"
+          },
+          "merchant_id": {
+            "type": "string",
+            "title": "Merchant Id",
+            "description": "Merchant identifier"
+          },
+          "customer_reference": {
+            "type": "string",
+            "title": "Customer Reference",
+            "description": "Customer reference/identifier"
+          },
+          "complaint_category": {
+            "type": "string",
+            "title": "Complaint Category",
+            "description": "Complaint category"
+          },
+          "original_complaint": {
+            "type": "string",
+            "title": "Original Complaint",
+            "description": "Original complaint text"
+          },
+          "associated_transaction_id": {
+            "type": "string",
+            "title": "Associated Transaction Id",
+            "description": "FK → verification_requests.id",
+            "default": ""
+          },
+          "current_state": {
+            "type": "string",
+            "title": "Current State",
+            "description": "Current state RECEIVED → CLOSED"
+          },
+          "assigned_reviewer": {
+            "type": "string",
+            "title": "Assigned Reviewer",
+            "description": "User ID of assigned reviewer",
+            "default": ""
+          },
+          "approval_required": {
+            "type": "boolean",
+            "title": "Approval Required",
+            "description": "Whether approval is required",
+            "default": true
+          },
+          "resolution_proposal": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Proposal",
+            "description": "AI-generated resolution proposal"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At",
+            "description": "ISO timestamp"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At",
+            "description": "ISO timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "merchant_id",
+          "customer_reference",
+          "complaint_category",
+          "original_complaint",
+          "current_state",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "DisputeCaseOutput",
+        "description": "Output from dispute case retrieval (Resolve)."
+      },
+      "DisputeState": {
+        "type": "string",
+        "enum": [
+          "RECEIVED",
+          "CLASSIFIED",
+          "EVIDENCE_RETRIEVED",
+          "TAT_EVALUATED",
+          "AWAITING_APPROVAL",
+          "RESOLUTION_PROPOSED",
+          "AUTO_ACTION_ELIGIBLE",
+          "SUBMITTED",
+          "ESCALATED",
+          "RESOLVED",
+          "CLOSED",
+          "frozenset({'RESOLVED', 'CLOSED'})",
+          "{'RECEIVED': frozenset({'CLASSIFIED'}), 'CLASSIFIED': frozenset({'AWAITING_APPROVAL', 'EVIDENCE_RETRIEVED'}), 'EVIDENCE_RETRIEVED': frozenset({'AWAITING_APPROVAL', 'TAT_EVALUATED'}), 'TAT_EVALUATED': frozenset({'RESOLUTION_PROPOSED'}), 'AWAITING_APPROVAL': frozenset({'ESCALATED', 'RESOLUTION_PROPOSED'}), 'RESOLUTION_PROPOSED': frozenset({'ESCALATED', 'AUTO_ACTION_ELIGIBLE'}), 'AUTO_ACTION_ELIGIBLE': frozenset({'ESCALATED', 'SUBMITTED'}), 'SUBMITTED': frozenset({'RESOLVED', 'ESCALATED', 'CLOSED'}), 'ESCALATED': frozenset({'RESOLVED', 'CLOSED'})}"
+        ],
+        "title": "DisputeState",
+        "description": "12-state dispute case workflow states."
+      },
+      "EvidenceRecord": {
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          },
+          "verification_id": {
+            "type": "string",
+            "title": "Verification Id"
+          },
+          "previous_chain_hash": {
+            "type": "string",
+            "title": "Previous Chain Hash"
+          },
+          "request_hash": {
+            "type": "string",
+            "title": "Request Hash"
+          },
+          "response_hash": {
+            "type": "string",
+            "title": "Response Hash"
+          },
+          "chain_hash": {
+            "type": "string",
+            "title": "Chain Hash"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "chain_valid": {
+            "type": "boolean",
+            "title": "Chain Valid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evidence_id",
+          "verification_id",
+          "previous_chain_hash",
+          "request_hash",
+          "response_hash",
+          "chain_hash",
+          "created_at",
+          "chain_valid"
+        ],
+        "title": "EvidenceRecord",
+        "description": "A single evidence record in the chain."
+      },
+      "ExtractionFailureCategory": {
+        "type": "string",
+        "enum": [
+          "NONE",
+          "CONFIGURATION",
+          "RATE_LIMIT",
+          "PROVIDER_OUTAGE",
+          "TIMEOUT",
+          "NETWORK",
+          "EMPTY_RESPONSE",
+          "MALFORMED_JSON",
+          "SCHEMA_VALIDATION",
+          "INCOMPLETE_FIELDS",
+          "LOW_QUALITY_IMAGE",
+          "CORRUPT_EVIDENCE",
+          "UNSUPPORTED_FILE",
+          "STORAGE_ACCESS",
+          "INTERNAL"
+        ],
+        "title": "ExtractionFailureCategory",
+        "description": "Categorized failure reason for audit and observability."
+      },
+      "ExtractionMetadata": {
+        "properties": {
+          "extraction_status": {
+            "$ref": "#/components/schemas/ExtractionStatus"
+          },
+          "provider": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Provider"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "evidence_id": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Evidence Id"
+          },
+          "evidence_sha256": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Evidence Sha256"
+          },
+          "extracted_at": {
+            "type": "string",
+            "title": "Extracted At"
+          },
+          "schema_valid": {
+            "type": "boolean",
+            "title": "Schema Valid"
+          },
+          "failure_category": {
+            "$ref": "#/components/schemas/ExtractionFailureCategory"
+          },
+          "correlation_id": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Correlation Id"
+          },
+          "case_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Id"
+          },
+          "error_detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Detail"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "extraction_status",
+          "provider",
+          "evidence_id",
+          "evidence_sha256",
+          "schema_valid",
+          "failure_category",
+          "correlation_id"
+        ],
+        "title": "ExtractionMetadata",
+        "description": "Auditable metadata recorded for every extraction execution."
+      },
+      "ExtractionStatus": {
+        "type": "string",
+        "enum": [
+          "EXTRACTED",
+          "INCOMPLETE",
+          "MALFORMED",
+          "LOW_QUALITY",
+          "CORRUPT_EVIDENCE",
+          "UNSUPPORTED_FILE",
+          "TIMEOUT",
+          "RATE_LIMITED",
+          "PROVIDER_ERROR",
+          "NOT_CONFIGURED",
+          "INTERNAL_ERROR"
+        ],
+        "title": "ExtractionStatus",
+        "description": "Explicit outcome status for an AI extraction attempt."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "LoginRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Username",
+            "description": "Username"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Password",
+            "description": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "description": "POST /auth/login request body."
+      },
+      "LoginResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "default": "bearer"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "user"
+        ],
+        "title": "LoginResponse",
+        "description": "POST /auth/login response body."
+      },
+      "MarkReadRequest": {
+        "properties": {
+          "notification_id": {
+            "type": "string",
+            "title": "Notification Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "notification_id"
+        ],
+        "title": "MarkReadRequest",
+        "description": "Request to mark notification as read."
+      },
+      "NotificationData": {
+        "properties": {
+          "order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Id"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "verification_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Id"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "NotificationData",
+        "description": "Additional data payload for a notification."
+      },
+      "NotificationListResponse": {
+        "properties": {
+          "notifications": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationResponse"
+            },
+            "type": "array",
+            "title": "Notifications"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "notifications",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "NotificationListResponse",
+        "description": "Paginated notification list response."
+      },
+      "NotificationResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "merchant_id": {
+            "type": "string",
+            "title": "Merchant Id"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "event_type": {
+            "type": "string",
+            "title": "Event Type"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "data": {
+            "$ref": "#/components/schemas/NotificationData"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "max_attempts": {
+            "type": "integer",
+            "title": "Max Attempts"
+          },
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempt At"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "merchant_id",
+          "event_type",
+          "channel",
+          "title",
+          "body",
+          "status",
+          "attempts",
+          "max_attempts",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "NotificationResponse",
+        "description": "Notification response schema."
+      },
+      "PaymentContextInput": {
+        "properties": {
+          "merchant_id": {
+            "type": "string",
+            "title": "Merchant Id",
+            "description": "Merchant identifier"
+          },
+          "input_type": {
+            "type": "string",
+            "title": "Input Type",
+            "description": "Input type: \"sms\" | \"whatsapp\" | \"qr_context\" | \"beneficiary\" | \"amount\""
+          },
+          "input_reference": {
+            "type": "string",
+            "title": "Input Reference",
+            "description": "Reference to the original message/QR/beneficiary record"
+          },
+          "input_payload": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Input Payload",
+            "description": "Raw message/QR/beneficiary data"
+          },
+          "consent": {
+            "type": "boolean",
+            "title": "Consent",
+            "description": "Whether user consent for analysis was obtained"
+          }
+        },
+        "type": "object",
+        "required": [
+          "merchant_id",
+          "input_type",
+          "input_reference",
+          "input_payload",
+          "consent"
+        ],
+        "title": "PaymentContextInput",
+        "description": "Input for payment context analysis (Shield)."
+      },
+      "PolicyEvaluationOutput": {
+        "properties": {
+          "policy_id": {
+            "type": "string",
+            "title": "Policy Id",
+            "description": "Policy identifier"
+          },
+          "policy_version": {
+            "type": "string",
+            "title": "Policy Version",
+            "description": "Policy version"
+          },
+          "transaction_classification": {
+            "type": "string",
+            "title": "Transaction Classification",
+            "description": "Transaction classification"
+          },
+          "evaluation_inputs": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Evaluation Inputs",
+            "description": "Evaluation inputs dictionary"
+          },
+          "result": {
+            "type": "string",
+            "title": "Result",
+            "description": "Result: APPROVE/REJECT/MANUAL_REVIEW"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation",
+            "description": "Human-readable explanation"
+          },
+          "tat_start_condition": {
+            "type": "string",
+            "title": "Tat Start Condition",
+            "description": "When TAT clock started"
+          },
+          "tat_deadline": {
+            "type": "string",
+            "title": "Tat Deadline",
+            "description": "RBI-mandated TAT deadline"
+          },
+          "compensation_eligible": {
+            "type": "boolean",
+            "title": "Compensation Eligible",
+            "description": "Whether compensation conditions met"
+          }
+        },
+        "type": "object",
+        "required": [
+          "policy_id",
+          "policy_version",
+          "transaction_classification",
+          "evaluation_inputs",
+          "result",
+          "explanation",
+          "tat_start_condition",
+          "tat_deadline",
+          "compensation_eligible"
+        ],
+        "title": "PolicyEvaluationOutput",
+        "description": "Output from policy evaluation (Resolve)."
+      },
+      "ProblemDetail": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "A URI reference that identifies the problem type",
+            "default": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "A short, human-readable summary of the problem"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status",
+            "description": "The HTTP status code"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail",
+            "description": "A human-readable explanation specific to this occurrence"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance",
+            "description": "A URI reference that identifies the specific occurrence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "status"
+        ],
+        "title": "ProblemDetail",
+        "description": "RFC 7807 Problem Details object."
+      },
+      "QrAnalysisInput": {
+        "properties": {
+          "merchant_id": {
+            "type": "string",
+            "title": "Merchant Id",
+            "description": "Merchant identifier"
+          },
+          "qr_data": {
+            "type": "string",
+            "title": "Qr Data",
+            "description": "QR code data string"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename",
+            "description": "Optional filename reference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "merchant_id",
+          "qr_data"
+        ],
+        "title": "QrAnalysisInput",
+        "description": "Input for QR code analysis (Shield)."
+      },
+      "QrAnalysisOutput": {
+        "properties": {
+          "payment_intent": {
+            "type": "string",
+            "title": "Payment Intent",
+            "description": "PAY | COLLECT | UNKNOWN"
+          },
+          "vpa": {
+            "type": "string",
+            "title": "Vpa",
+            "description": "Virtual Payment Address, may be empty"
+          },
+          "beneficiary_name": {
+            "type": "string",
+            "title": "Beneficiary Name",
+            "description": "Displayed payee name, may be empty"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "description": "Amount in paise, 0 if not present"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "Currency code",
+            "default": "INR"
+          },
+          "transaction_reference": {
+            "type": "string",
+            "title": "Transaction Reference",
+            "description": "UTR or reference number",
+            "default": ""
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name",
+            "description": "Human-readable display name"
+          },
+          "validation_status": {
+            "type": "string",
+            "title": "Validation Status",
+            "description": "valid | malformed | unsafe"
+          },
+          "parse_error": {
+            "type": "string",
+            "title": "Parse Error",
+            "description": "Error detail if parsing failed",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "payment_intent",
+          "vpa",
+          "beneficiary_name",
+          "amount",
+          "display_name",
+          "validation_status"
+        ],
+        "title": "QrAnalysisOutput",
+        "description": "Output from QR code analysis (Shield)."
+      },
+      "RegisterRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Username",
+            "description": "Username"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "description": "Password"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "Role: merchant, merchant_owner, support_agent, risk_analyst, administrator"
+          },
+          "merchant_id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Merchant Id",
+            "description": "Merchant tenant ID"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password",
+          "role",
+          "merchant_id"
+        ],
+        "title": "RegisterRequest",
+        "description": "POST /auth/register request body."
+      },
+      "RiskAssessmentOutput": {
+        "properties": {
+          "risk_level": {
+            "type": "string",
+            "title": "Risk Level",
+            "description": "LOW | MEDIUM | HIGH | INSUFFICIENT_INFORMATION"
+          },
+          "risk_indicators": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Risk Indicators",
+            "description": "Extracted risk indicators"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation",
+            "description": "Human-readable explanation (advisory only)"
+          },
+          "rule_version": {
+            "type": "string",
+            "title": "Rule Version",
+            "description": "Rule version, e.g., v3",
+            "default": "v3"
+          },
+          "evaluated_at": {
+            "type": "string",
+            "title": "Evaluated At",
+            "description": "ISO timestamp"
+          },
+          "evidence_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Reference",
+            "description": "Link to evidence record"
+          }
+        },
+        "type": "object",
+        "required": [
+          "risk_level",
+          "explanation",
+          "evaluated_at"
+        ],
+        "title": "RiskAssessmentOutput",
+        "description": "Output from Shield risk assessment."
+      },
+      "SmsAnalysisInput": {
+        "properties": {
+          "merchant_id": {
+            "type": "string",
+            "title": "Merchant Id",
+            "description": "Merchant identifier"
+          },
+          "sms_text": {
+            "type": "string",
+            "title": "Sms Text",
+            "description": "SMS text message content"
+          },
+          "consent": {
+            "type": "boolean",
+            "title": "Consent",
+            "description": "Whether user consent for analysis was obtained"
+          }
+        },
+        "type": "object",
+        "required": [
+          "merchant_id",
+          "sms_text",
+          "consent"
+        ],
+        "title": "SmsAnalysisInput",
+        "description": "Input for SMS message analysis (Shield)."
+      },
+      "SmsAnalysisOutput": {
+        "properties": {
+          "risk_level": {
+            "type": "string",
+            "title": "Risk Level",
+            "description": "LOW | MEDIUM | HIGH | INSUFFICIENT_INFORMATION"
+          },
+          "detected_indicators": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Detected Indicators",
+            "description": "Extracted risk indicators"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation",
+            "description": "Human-readable explanation (advisory only)"
+          },
+          "rule_version": {
+            "type": "string",
+            "title": "Rule Version",
+            "description": "Rule version",
+            "default": "v3"
+          },
+          "evaluated_at": {
+            "type": "string",
+            "title": "Evaluated At",
+            "description": "ISO timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "risk_level",
+          "explanation",
+          "evaluated_at"
+        ],
+        "title": "SmsAnalysisOutput",
+        "description": "Output from SMS message analysis (Shield)."
+      },
+      "UserResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "merchant_id": {
+            "type": "string",
+            "title": "Merchant Id"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "role",
+          "merchant_id",
+          "is_active",
+          "created_at"
+        ],
+        "title": "UserResponse",
+        "description": "Authenticated user representation."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VerificationGetResponse": {
+        "properties": {
+          "verification_id": {
+            "type": "string",
+            "title": "Verification Id"
+          },
+          "merchant_id": {
+            "type": "string",
+            "title": "Merchant Id"
+          },
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "provider_order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Order Id"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verification_id",
+          "merchant_id",
+          "order_id",
+          "amount_paise",
+          "state",
+          "created_at",
+          "updated_at",
+          "version"
+        ],
+        "title": "VerificationGetResponse",
+        "description": "GET /v1/verify/{verification_id} response body."
+      },
+      "VerificationState": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "VERIFIED",
+          "MISMATCH",
+          "NOT_FOUND",
+          "POSSIBLE_DUPLICATE",
+          "UNVERIFIABLE",
+          "PROVIDER_UNAVAILABLE"
+        ],
+        "title": "VerificationState"
+      },
+      "VerifyRequest": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Order Id",
+            "description": "Merchant order ID"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Amount Paise",
+            "description": "Amount in integer paise (1 INR = 100 paise)"
+          },
+          "callback_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callback Url",
+            "description": "Optional callback URL"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 16,
+                "pattern": "^[a-zA-Z0-9_-]{16,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key",
+            "description": "Idempotency key: 16-64 chars, alphanumeric with _ and -"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id",
+          "amount_paise"
+        ],
+        "title": "VerifyRequest",
+        "description": "POST /v1/verify request body."
+      },
+      "VerifyResponse": {
+        "properties": {
+          "verification_id": {
+            "type": "string",
+            "title": "Verification Id"
+          },
+          "merchant_id": {
+            "type": "string",
+            "title": "Merchant Id"
+          },
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "provider_order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Order Id"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verification_id",
+          "merchant_id",
+          "order_id",
+          "amount_paise",
+          "state",
+          "created_at",
+          "updated_at",
+          "version"
+        ],
+        "title": "VerifyResponse",
+        "description": "POST /v1/verify response body."
+      },
+      "rakshak_verify__api__schemas__cases__EvidenceResponse": {
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          },
+          "storage_id": {
+            "type": "string",
+            "title": "Storage Id"
+          },
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "content_type": {
+            "type": "string",
+            "title": "Content Type"
+          },
+          "byte_size": {
+            "type": "integer",
+            "title": "Byte Size"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evidence_id",
+          "storage_id",
+          "case_id",
+          "sha256",
+          "content_type",
+          "byte_size",
+          "created_at"
+        ],
+        "title": "EvidenceResponse"
+      },
+      "rakshak_verify__api__schemas__verify__EvidenceResponse": {
+        "properties": {
+          "verification_id": {
+            "type": "string",
+            "title": "Verification Id"
+          },
+          "chain_valid": {
+            "type": "boolean",
+            "title": "Chain Valid"
+          },
+          "chain_length": {
+            "type": "integer",
+            "title": "Chain Length"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRecord"
+            },
+            "type": "array",
+            "title": "Records"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verification_id",
+          "chain_valid",
+          "chain_length",
+          "records"
+        ],
+        "title": "EvidenceResponse",
+        "description": "GET /v1/verify/{verification_id}/evidence response body."
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
