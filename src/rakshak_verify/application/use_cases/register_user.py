@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from argon2 import PasswordHasher
 
 from rakshak_verify.application.repositories import UserRepository
@@ -26,7 +28,7 @@ class RegisterUser:
         if existing is not None:
             raise ValueError(f"Username already taken: {username}")
 
-        password_hash = self._ph.hash(password)
+        password_hash = await asyncio.to_thread(self._ph.hash, password)
         user = User.create(
             username=username,
             password_hash=password_hash,
