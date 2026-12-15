@@ -12,6 +12,8 @@ Payment verification platform for Paytm merchants (`src/rakshak_verify/` FastAPI
 
 ## Quick Start
 
+On Windows, run `start.bat` to start the backend and frontend. The launcher uses npm and creates a local `.env` with a random JWT secret if needed. With Docker Desktop running, it starts and migrates the bundled development database. For a custom database, apply migrations using the backend setup below.
+
 ### 1. Frontend (`frontend/`)
 
 ```bash
