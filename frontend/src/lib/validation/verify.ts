@@ -20,7 +20,8 @@ export const createCaseSchema = z.object({
     .string()
     .trim()
     .min(1, "Order ID is required")
-    .max(255, "Order ID must be at most 255 characters"),
+    .max(255, "Order ID must be at most 255 characters")
+    .regex(/^[a-zA-Z0-9@_.-]+$/, "Use letters, numbers, @, _, . or - for the order ID"),
   payment_reference: z
     .string()
     .trim()
@@ -31,10 +32,9 @@ export const createCaseSchema = z.object({
     .string()
     .trim()
     .min(1, "Amount is required")
-    .refine((val) => {
-      const num = Number(val);
-      return Number.isFinite(num) && num >= 0 && Math.round(num * 100) >= 0;
-    }, "Enter a valid non-negative INR amount"),
+    .refine((value) => {
+      try { inrToPaise(value); return true; } catch { return false; }
+    }, "Enter a positive INR amount with at most two decimal places"),
   currency: z.literal("INR"),
   idempotency_key: z
     .string()
@@ -75,4 +75,15 @@ export function validateEvidenceUploadFile(file: File): FileValidationResult {
     };
   }
   return { valid: true };
+}
+
+
+export function inrToPaise(value: string): number {
+  if (!/^[0-9]+(?:\.[0-9]{1,2})?$/.test(value.trim())) throw new Error("Invalid INR amount");
+  const [rupees, fraction = ""] = value.trim().split(".");
+  const paise = Number(rupees) * 100 + Number(fraction.padEnd(2, "0"));
+  if (!Number.isSafeInteger(paise) || paise <= 0 || paise > 2_147_483_647) {
+    throw new Error("Amount is outside the supported range");
+  }
+  return paise;
 }
