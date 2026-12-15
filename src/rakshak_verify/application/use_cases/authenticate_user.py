@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from argon2 import PasswordHasher
 
 from rakshak_verify.application.repositories import UserRepository
@@ -18,6 +20,6 @@ class AuthenticateUser:
         user = await self._user_repo.get_by_username(username)
         if user is None or not user.is_active:
             return None
-        if not user.verify_password(password, self._ph):
+        if not await asyncio.to_thread(user.verify_password, password, self._ph):
             return None
         return user
