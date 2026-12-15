@@ -50,14 +50,15 @@ export interface Evidence {
   evidence_id: string;
   verification_id: string;
   filename?: string;
+  storage_id?: string;
   content_type?: string;
   size_bytes?: number;
   sha256?: string;
-  previous_chain_hash: string;
-  request_hash: string;
-  response_hash: string;
-  chain_hash: string;
-  chain_valid: boolean;
+  previous_chain_hash?: string;
+  request_hash?: string;
+  response_hash?: string;
+  chain_hash?: string;
+  chain_valid?: boolean;
   created_at: string;
   is_simulated?: boolean;
 }
@@ -107,7 +108,7 @@ export interface CreateCaseInput {
 
 export interface VerificationResult {
   case_data: VerificationCase;
-  extraction_status: "NOT_REQUESTED" | "EXTRACTED" | "MALFORMED" | "FAILED" | "SIMULATED";
+  extraction_status: "NOT_REQUESTED" | "EXTRACTED" | "MALFORMED" | "FAILED" | "SIMULATED" | "INCOMPLETE" | "LOW_QUALITY" | "CORRUPT_EVIDENCE" | "UNSUPPORTED_FILE" | "TIMEOUT" | "RATE_LIMITED" | "PROVIDER_ERROR" | "NOT_CONFIGURED" | "INTERNAL_ERROR";
   provider_lookup_status: "COMPLETED" | "PENDING" | "UNAVAILABLE" | "SIMULATED";
   reconciliation_status: "MATCHED" | "CONFLICT" | "PENDING" | "UNRESOLVED" | "SIMULATED";
 }
@@ -116,7 +117,7 @@ export interface VerifyClient {
   readonly mode: "mock" | "backend";
   createCase(input: CreateCaseInput): Promise<VerificationCase>;
   uploadEvidence(caseId: string, file: File): Promise<Evidence>;
-  analyzeCase(caseId: string): Promise<VerificationResult>;
+  analyzeCase(caseId: string, evidenceId: string, key?: string): Promise<VerificationResult>;
   getCase(caseId: string): Promise<VerificationCase>;
   listCases(): Promise<VerificationCase[]>;
 }
