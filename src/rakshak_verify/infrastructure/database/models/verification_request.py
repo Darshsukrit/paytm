@@ -9,7 +9,7 @@ Payload fingerprint enables "different payload, same key" detection.
 
 from __future__ import annotations
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from rakshak_verify.infrastructure.database.models.base import Base
@@ -24,6 +24,7 @@ class VerificationRequestModel(Base):
     )
     order_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     amount_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     state: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     idempotency_payload_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -34,6 +35,7 @@ class VerificationRequestModel(Base):
     provider_order_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    last_transition_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     __table_args__ = (
         Index(
@@ -45,6 +47,7 @@ class VerificationRequestModel(Base):
             "ix_verification_requests_merchant_key",
             "merchant_id",
             "idempotency_key",
+            unique=True,
         ),
     )
 
