@@ -11,6 +11,11 @@ import struct
 from dataclasses import dataclass
 from typing import Optional
 
+MAX_EVIDENCE_BYTES = 10 * 1024 * 1024  # 10 MiB
+MAX_IMAGE_DIMENSION = 10_000
+MAX_IMAGE_PIXELS = 40_000_000  # 40 MP decompression-bomb guard
+MAX_JPEG_MARKER_STEPS = 4096
+
 
 @dataclass(frozen=True, slots=True)
 class ImageQualityReport:
@@ -25,7 +30,7 @@ class ImageQualityReport:
 
 def validate_and_detect_evidence(
     content: bytes,
-    max_size: int = 10 * 1024 * 1024,
+    max_size: int = MAX_EVIDENCE_BYTES,
 ) -> tuple[Optional[str], Optional[str], Optional[str]]:
     """Fallback magic-byte & size validator when python-magic is unavailable."""
     if len(content) == 0:
@@ -46,13 +51,65 @@ def validate_and_detect_evidence(
     return None, "UNSUPPORTED_CONTENT_TYPE", "Could not determine content type from file bytes"
 
 
+def _validate_dimensions(
+    width: int,
+    height: int,
+    min_width: int,
+    min_height: int,
+    fmt: str,
+) -> ImageQualityReport:
+    if width <= 0 or height <= 0:
+        return ImageQualityReport(
+            usable=False,
+            width=width,
+            height=height,
+            reason_code="CORRUPT_EVIDENCE",
+            detail=f"{fmt} has non-positive dimensions",
+        )
+    if (
+        width > MAX_IMAGE_DIMENSION
+        or height > MAX_IMAGE_DIMENSION
+        or (width * height) > MAX_IMAGE_PIXELS
+    ):
+        return ImageQualityReport(
+            usable=False,
+            width=width,
+            height=height,
+            reason_code="CORRUPT_EVIDENCE",
+            detail=f"Image dimensions {width}x{height} exceed safe maximum limits",
+        )
+    if width < min_width or height < min_height:
+        return ImageQualityReport(
+            usable=False,
+            width=width,
+            height=height,
+            reason_code="LOW_QUALITY_IMAGE",
+            detail=f"Image resolution {width}x{height} is below minimum {min_width}x{min_height}",
+        )
+    return ImageQualityReport(usable=True, width=width, height=height)
+
+
 def assess_evidence_quality(
     content: bytes,
     detected_mime: str,
     min_width: int = 100,
     min_height: int = 100,
+    max_size: int = MAX_EVIDENCE_BYTES,
 ) -> ImageQualityReport:
-    """Assess structural integrity and minimum resolution of evidence bytes."""
+    """Assess structural integrity and resolution of evidence bytes before AI decoding."""
+    if len(content) == 0:
+        return ImageQualityReport(
+            usable=False,
+            reason_code="CORRUPT_EVIDENCE",
+            detail="Evidence file is empty",
+        )
+    if len(content) > max_size:
+        return ImageQualityReport(
+            usable=False,
+            reason_code="CORRUPT_EVIDENCE",
+            detail=f"Evidence size {len(content)} exceeds maximum {max_size} bytes",
+        )
+
     if detected_mime == "image/png":
         return _assess_png(content, min_width, min_height)
     if detected_mime == "image/jpeg":
@@ -88,23 +145,7 @@ def _assess_png(content: bytes, min_width: int, min_height: int) -> ImageQuality
             detail="PNG missing IEND trailer (truncated file)",
         )
     width, height = struct.unpack(">II", content[16:24])
-    if width <= 0 or height <= 0:
-        return ImageQualityReport(
-            usable=False,
-            width=width,
-            height=height,
-            reason_code="CORRUPT_EVIDENCE",
-            detail="PNG has non-positive dimensions",
-        )
-    if width < min_width or height < min_height:
-        return ImageQualityReport(
-            usable=False,
-            width=width,
-            height=height,
-            reason_code="LOW_QUALITY_IMAGE",
-            detail=f"Image resolution {width}x{height} is below minimum {min_width}x{min_height}",
-        )
-    return ImageQualityReport(usable=True, width=width, height=height)
+    return _validate_dimensions(width, height, min_width, min_height, "PNG")
 
 
 def _assess_jpeg(content: bytes, min_width: int, min_height: int) -> ImageQualityReport:
@@ -117,12 +158,13 @@ def _assess_jpeg(content: bytes, min_width: int, min_height: int) -> ImageQualit
 
     idx = 2
     size = len(content)
-    while idx + 4 < size:
+    steps = 0
+    while idx + 4 < size and steps < MAX_JPEG_MARKER_STEPS:
+        steps += 1
         if content[idx] != 0xFF:
             idx += 1
             continue
         marker = content[idx + 1]
-        # Skip padding 0xFF bytes and standalone RST/SOI/EOI markers
         if marker == 0xFF:
             idx += 1
             continue
@@ -134,27 +176,10 @@ def _assess_jpeg(content: bytes, min_width: int, min_height: int) -> ImageQualit
         seg_len = struct.unpack(">H", content[idx + 2 : idx + 4])[0]
         if seg_len < 2 or idx + 2 + seg_len > size:
             break
-        # SOF0..SOF3, SOF5..SOF7, SOF9..SOF11, SOF13..SOF15
         if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
             if idx + 9 <= size:
                 height, width = struct.unpack(">HH", content[idx + 5 : idx + 9])
-                if width <= 0 or height <= 0:
-                    return ImageQualityReport(
-                        usable=False,
-                        width=width,
-                        height=height,
-                        reason_code="CORRUPT_EVIDENCE",
-                        detail="JPEG has non-positive dimensions",
-                    )
-                if width < min_width or height < min_height:
-                    return ImageQualityReport(
-                        usable=False,
-                        width=width,
-                        height=height,
-                        reason_code="LOW_QUALITY_IMAGE",
-                        detail=f"Image resolution {width}x{height} is below minimum {min_width}x{min_height}",
-                    )
-                return ImageQualityReport(usable=True, width=width, height=height)
+                return _validate_dimensions(width, height, min_width, min_height, "JPEG")
         idx += 2 + seg_len
 
     return ImageQualityReport(
@@ -178,27 +203,11 @@ def _assess_gif(content: bytes, min_width: int, min_height: int) -> ImageQuality
             detail="Truncated GIF missing trailer",
         )
     width, height = struct.unpack("<HH", content[6:10])
-    if width <= 0 or height <= 0:
-        return ImageQualityReport(
-            usable=False,
-            width=width,
-            height=height,
-            reason_code="CORRUPT_EVIDENCE",
-            detail="GIF has non-positive dimensions",
-        )
-    if width < min_width or height < min_height:
-        return ImageQualityReport(
-            usable=False,
-            width=width,
-            height=height,
-            reason_code="LOW_QUALITY_IMAGE",
-            detail=f"Image resolution {width}x{height} is below minimum {min_width}x{min_height}",
-        )
-    return ImageQualityReport(usable=True, width=width, height=height)
+    return _validate_dimensions(width, height, min_width, min_height, "GIF")
 
 
 def _assess_pdf(content: bytes) -> ImageQualityReport:
-    if not content.startswith(b"%PDF-") or b"%%EOF" not in content[-64:]:
+    if not content.startswith(b"%PDF-") or b"%%EOF" not in content[-1024:]:
         return ImageQualityReport(
             usable=False,
             reason_code="CORRUPT_EVIDENCE",

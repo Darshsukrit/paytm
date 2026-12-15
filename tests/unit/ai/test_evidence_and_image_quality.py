@@ -29,46 +29,61 @@ def make_minimal_jpeg(width: int, height: int, truncated: bool = False) -> bytes
     return soi + sof0 + b"\xff\xd9"
 
 
+def make_minimal_gif(width: int, height: int, truncated: bool = False) -> bytes:
+    header = b"GIF89a" + struct.pack("<HH", width, height) + b"\x00\x00\x00"
+    return header if truncated else header + b"\x3b"
+
+
 class TestEvidenceAndImageQuality:
     def test_valid_png_passes_validation_and_quality(self) -> None:
-        png = make_minimal_png(640, 480)
+        png = make_minimal_png(1080, 1920)
         mime, err, _ = validate_and_detect_evidence(png)
         assert err is None and mime == "image/png"
         quality = assess_evidence_quality(png, "image/png", 100, 100)
         assert quality.usable is True
-        assert quality.width == 640
-        assert quality.height == 480
+        assert quality.width == 1080
+        assert quality.height == 1920
 
     def test_valid_jpeg_passes_quality(self) -> None:
-        jpg = make_minimal_jpeg(800, 600)
+        jpg = make_minimal_jpeg(1080, 1920)
         mime, err, _ = validate_and_detect_evidence(jpg)
         assert err is None and mime == "image/jpeg"
         quality = assess_evidence_quality(jpg, "image/jpeg", 100, 100)
         assert quality.usable is True
-        assert quality.width == 800
-        assert quality.height == 600
+        assert quality.width == 1080
+        assert quality.height == 1920
 
-    def test_low_resolution_png_rejected(self) -> None:
+    def test_valid_gif_and_pdf_with_trailing_whitespace_pass(self) -> None:
+        gif = make_minimal_gif(400, 400)
+        assert assess_evidence_quality(gif, "image/gif", 100, 100).usable is True
+
+        pdf = b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n" + b" " * 120
+        assert assess_evidence_quality(pdf, "application/pdf").usable is True
+
+    def test_low_resolution_rejected(self) -> None:
         tiny_png = make_minimal_png(32, 32)
         quality = assess_evidence_quality(tiny_png, "image/png", 100, 100)
         assert quality.usable is False
         assert quality.reason_code == "LOW_QUALITY_IMAGE"
 
-    def test_truncated_png_and_jpeg_rejected(self) -> None:
-        bad_png = make_minimal_png(400, 400, truncated=True)
-        q_png = assess_evidence_quality(bad_png, "image/png")
-        assert q_png.usable is False
-        assert q_png.reason_code == "CORRUPT_EVIDENCE"
+    def test_truncated_and_zero_dimension_images_rejected(self) -> None:
+        assert assess_evidence_quality(make_minimal_png(400, 400, truncated=True), "image/png").reason_code == "CORRUPT_EVIDENCE"
+        assert assess_evidence_quality(make_minimal_jpeg(400, 400, truncated=True), "image/jpeg").reason_code == "CORRUPT_EVIDENCE"
+        assert assess_evidence_quality(make_minimal_gif(400, 400, truncated=True), "image/gif").reason_code == "CORRUPT_EVIDENCE"
+        assert assess_evidence_quality(make_minimal_jpeg(0, 400), "image/jpeg").reason_code == "CORRUPT_EVIDENCE"
+        assert assess_evidence_quality(make_minimal_gif(400, 0), "image/gif").reason_code == "CORRUPT_EVIDENCE"
 
-        bad_jpg = make_minimal_jpeg(400, 400, truncated=True)
-        q_jpg = assess_evidence_quality(bad_jpg, "image/jpeg")
-        assert q_jpg.usable is False
-        assert q_jpg.reason_code == "CORRUPT_EVIDENCE"
+    def test_pixel_bomb_dimensions_rejected_for_png_jpeg_and_gif(self) -> None:
+        assert assess_evidence_quality(make_minimal_png(25000, 25000), "image/png").reason_code == "CORRUPT_EVIDENCE"
+        assert assess_evidence_quality(make_minimal_jpeg(15000, 15000), "image/jpeg").reason_code == "CORRUPT_EVIDENCE"
+        assert assess_evidence_quality(make_minimal_gif(15000, 15000), "image/gif").reason_code == "CORRUPT_EVIDENCE"
 
-        zero_jpg = make_minimal_jpeg(0, 400, truncated=False)
-        q_zero = assess_evidence_quality(zero_jpg, "image/jpeg")
-        assert q_zero.usable is False
-        assert q_zero.reason_code == "CORRUPT_EVIDENCE"
+    def test_oversized_payload_and_jpeg_marker_flood_rejected(self) -> None:
+        oversized = make_minimal_png(400, 400)
+        assert assess_evidence_quality(oversized, "image/png", max_size=10).reason_code == "CORRUPT_EVIDENCE"
+
+        flood_jpeg = b"\xff\xd8" + (b"\xff\x00" * 5000) + b"\xff\xd9"
+        assert assess_evidence_quality(flood_jpeg, "image/jpeg").reason_code == "CORRUPT_EVIDENCE"
 
     def test_empty_oversized_and_unsupported_files_rejected(self) -> None:
         assert validate_and_detect_evidence(b"")[1] == "EMPTY_FILE"
