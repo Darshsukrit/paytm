@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export interface ProcessingStepState {
-  extraction: "idle" | "running" | "done" | "skipped" | "error";
+  extraction: "idle" | "running" | "done" | "skipped" | "unavailable" | "error";
   providerLookup: "idle" | "running" | "done" | "unavailable" | "error";
   reconciliation: "idle" | "running" | "done" | "error";
 }
