@@ -12,7 +12,9 @@ from datetime import datetime, timezone
 from typing import Optional
 from uuid import uuid4
 
-from rakshak_verify.domain.entities.merchant import Merchant  # noqa: F401  (kept for import clarity)
+from rakshak_verify.domain.entities.merchant import (
+    Merchant,  # noqa: F401  (kept for import clarity)
+)
 from rakshak_verify.domain.exceptions import InvalidStateTransition
 from rakshak_verify.domain.value_objects.idempotency_key import IdempotencyKey
 from rakshak_verify.domain.value_objects.money import Money
@@ -34,6 +36,7 @@ class VerificationRequest:
     idempotency_key: IdempotencyKey
     created_at: datetime
     updated_at: datetime
+    is_simulated: bool = True
     version: int = 0
     callback_url: Optional[str] = None
     provider_order_id: Optional[str] = None
