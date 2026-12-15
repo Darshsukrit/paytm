@@ -32,6 +32,8 @@ class MerchantModel(Base):
     )
 
     def to_entity(self) -> "Merchant":
+        from rakshak_verify.domain.entities.merchant import Merchant
+
         return Merchant(
             id=self.id,
             api_key_lookup=self.api_key_lookup,
