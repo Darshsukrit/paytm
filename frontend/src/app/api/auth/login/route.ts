@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (process.env.NEXT_PUBLIC_AUTH_MODE === "mock") {
+  if (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_AUTH_MODE === "mock") {
     const parsed = body as { username?: string; password?: string };
     if (!parsed.username?.trim() || !parsed.password) {
       return NextResponse.json(
