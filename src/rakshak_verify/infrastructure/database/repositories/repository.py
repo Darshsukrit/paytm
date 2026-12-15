@@ -28,7 +28,10 @@ from rakshak_verify.domain.entities.user import User
 from rakshak_verify.domain.entities.verification_request import VerificationRequest
 from rakshak_verify.domain.value_objects.idempotency_key import IdempotencyKey
 from rakshak_verify.domain.value_objects.money import Money
-from rakshak_verify.domain.value_objects.verification_state import VerificationState
+from rakshak_verify.domain.value_objects.verification_state import (
+    TransitionReasonCode,
+    VerificationState,
+)
 from rakshak_verify.infrastructure.database.models.audit_log import AuditLogModel
 from rakshak_verify.infrastructure.database.models.evidence import EvidenceModel
 from rakshak_verify.infrastructure.database.models.merchant import MerchantModel
@@ -60,6 +63,7 @@ class SqlAlchemyMerchantRepository(MerchantRepository):
     async def create(self, merchant: Merchant) -> Merchant:
         model = MerchantModel(
             id=merchant.id,
+            api_key_lookup=merchant.api_key_lookup,
             api_key_hash=merchant.api_key_hash,
             name=merchant.name,
             is_active=merchant.is_active,
@@ -76,6 +80,7 @@ class SqlAlchemyMerchantRepository(MerchantRepository):
             .where(MerchantModel.id == merchant.id)
             .where(MerchantModel.version == expected_version)
             .values(
+                api_key_lookup=merchant.api_key_lookup,
                 api_key_hash=merchant.api_key_hash,
                 name=merchant.name,
                 is_active=merchant.is_active,
@@ -166,16 +171,10 @@ class SqlAlchemyVerificationRepository(VerificationRepository):
 
         existing = self._to_entity(model)
 
-        # Check if the stored fingerprint matches the new payload
-        fingerprint_matches = False
-        if existing.idempotency_payload_fingerprint is not None:
-            try:
-                fingerprint_matches = IdempotencyKey(
-                    key=existing.idempotency_key,
-                ).matches_payload(payload)
-            except (ValueError, TypeError):
-                fingerprint_matches = False
-
+        fingerprint_matches = (
+            model.idempotency_payload_fingerprint
+            == IdempotencyKey(key=str(idempotency_key), payload=payload).fingerprint
+        )
         return existing, fingerprint_matches
 
     async def create(self, verification: VerificationRequest) -> VerificationRequest:
@@ -184,6 +183,11 @@ class SqlAlchemyVerificationRepository(VerificationRepository):
         if verification.idempotency_key is not None and verification.amount is not None:
             fingerprint = IdempotencyKey(
                 key=str(verification.idempotency_key),
+                payload={
+                    "order_id": verification.order_id,
+                    "amount_paise": verification.amount.paise,
+                    "callback_url": verification.callback_url,
+                },
             ).fingerprint
 
         model = VerificationRequestModel(
@@ -192,6 +196,7 @@ class SqlAlchemyVerificationRepository(VerificationRepository):
             order_id=verification.order_id,
             amount_paise=verification.amount.paise,
             state=verification.state.value,
+            is_simulated=verification.is_simulated,
             idempotency_key=str(verification.idempotency_key)
             if verification.idempotency_key
             else None,
@@ -204,11 +209,11 @@ class SqlAlchemyVerificationRepository(VerificationRepository):
             error_code=verification.error_code,
             error_message=verification.error_message,
         )
-        self._session.add(model)
         try:
-            await self._session.flush()
+            async with self._session.begin_nested():
+                self._session.add(model)
+                await self._session.flush()
         except IntegrityError as err:
-            await self._session.rollback()
             from rakshak_verify.domain.exceptions import DuplicateRequest
 
             raise DuplicateRequest(
@@ -228,11 +233,15 @@ class SqlAlchemyVerificationRepository(VerificationRepository):
             )
             .values(
                 state=verification.state.value,
+                is_simulated=verification.is_simulated,
                 updated_at=verification.updated_at,
                 version=verification.version,
                 provider_order_id=verification.provider_order_id,
                 error_code=verification.error_code,
                 error_message=verification.error_message,
+                last_transition_reason=verification.last_transition_reason.value
+                if verification.last_transition_reason
+                else None,
             )
         )
         if result.rowcount == 0:  # type: ignore[attr-defined]
@@ -253,7 +262,9 @@ class SqlAlchemyVerificationRepository(VerificationRepository):
         result = await self._session.execute(
             select(VerificationRequestModel)
             .where(VerificationRequestModel.merchant_id == merchant_id)
-            .order_by(VerificationRequestModel.created_at.desc())
+            .order_by(
+                VerificationRequestModel.created_at.desc(), VerificationRequestModel.id.desc()
+            )
             .limit(limit)
             .offset(offset)
         )
@@ -269,6 +280,7 @@ class SqlAlchemyVerificationRepository(VerificationRepository):
             order_id=model.order_id,
             amount=Money(paise=model.amount_paise),
             state=VerificationState(model.state),
+            is_simulated=model.is_simulated,
             idempotency_key=IdempotencyKey(model.idempotency_key)
             if model.idempotency_key
             else None,  # type: ignore[arg-type]
@@ -283,6 +295,9 @@ class SqlAlchemyVerificationRepository(VerificationRepository):
             provider_order_id=model.provider_order_id,
             error_code=model.error_code,
             error_message=model.error_message,
+            last_transition_reason=TransitionReasonCode(model.last_transition_reason)
+            if model.last_transition_reason
+            else None,
         )
 
 
