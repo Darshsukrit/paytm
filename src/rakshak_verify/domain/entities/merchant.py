@@ -40,7 +40,7 @@ class Merchant:
     def verify_api_key(self, provided_key: str, ph: Any) -> bool:
         """Verify a plain API key against the stored argon2id hash."""
         try:
-            ph.verify(provided_key, self.api_key_hash)
+            ph.verify(self.api_key_hash, provided_key)
             return True
         except Exception:
             return False
