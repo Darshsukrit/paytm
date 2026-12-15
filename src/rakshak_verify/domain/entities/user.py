@@ -48,7 +48,7 @@ class User:
     def verify_password(self, provided_password: str, ph: Any) -> bool:
         """Verify a plain password against the stored argon2id hash."""
         try:
-            ph.verify(provided_password, self.password_hash)
+            ph.verify(self.password_hash, provided_password)
             return True
         except Exception:
             return False
