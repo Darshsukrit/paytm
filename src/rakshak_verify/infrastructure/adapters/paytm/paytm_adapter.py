@@ -9,7 +9,6 @@ not configured — never falls back to mock data in production.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import time
@@ -17,9 +16,9 @@ from enum import Enum
 from typing import Optional
 
 import httpx
+import paytmchecksum as PaytmChecksum
 
 from rakshak_verify.domain.exceptions import (
-    ChecksumValidationError,
     ProviderResponseError,
     ProviderUnavailableError,
 )
@@ -28,7 +27,9 @@ from rakshak_verify.domain.services.paytm_adapter_protocol import (
     PaytmAdapterResult,
     PaytmOrderStatusRequest,
 )
+from rakshak_verify.domain.value_objects.verification_state import VerificationState
 from rakshak_verify.infrastructure.adapters.paytm.mapping import map_paytm_status
+from rakshak_verify.infrastructure.adapters.paytm.signatures import amount_to_paise, signed_body
 
 logger = logging.getLogger(__name__)
 
@@ -47,10 +48,12 @@ class PaytmAdapter(PaytmAdapterProtocol):
         merchant_id: str,
         merchant_key: str | None,
         base_url: str = "https://securegw.paytm.in",
-        order_status_path: str = "/theia/api/v3/order/status",
+        order_status_path: str = "/v3/order/status",
         failure_threshold: int = 5,
         recovery_timeout: int = 60,
+        tenant_id: str | None = None,
     ) -> None:
+        self._tenant_id = tenant_id
         self._merchant_id = merchant_id
         self._merchant_key = merchant_key
         self._base_url = base_url
@@ -95,92 +98,82 @@ class PaytmAdapter(PaytmAdapterProtocol):
         else:
             self._circuit_state = CircuitState.CLOSED
 
-    @staticmethod
-    def _generate_checksum(params: dict[str, str], merchant_key: str) -> str:
-        """Generate Paytm checksum: SHA256 of |-joined param values + merchant key.
-
-        NOTE: This is a representative implementation. The exact checksum
-        algorithm must be verified against Paytm's official documentation
-        before production use.
-        """
-        ordered = sorted(params.items())
-        body = "|".join(str(v) for _, v in ordered) + "|" + merchant_key
-        return hashlib.sha256(body.encode("utf-8")).hexdigest()
+    async def aclose(self) -> None:
+        await self._client.aclose()
 
     async def query_order_status(self, request: PaytmOrderStatusRequest) -> PaytmAdapterResult:
-        """Query Paytm /v3/order/status and return a domain result."""
         self._check_circuit()
-
-        if not self.is_configured():
-            raise ProviderUnavailableError(
-                "Paytm live integration not configured — missing merchant credentials"
-            )
-
-        if self._merchant_key is None:
-            raise ProviderUnavailableError("merchant_key should not be None when configured")
-
-        params = {
-            "mid": self._merchant_id,
-            "orderId": request.order_id,
-        }
-
-        checksum = self._generate_checksum(params, self._merchant_key)
-
-        payload = {
-            "mid": self._merchant_id,
-            "orderId": request.order_id,
-            "checksum": checksum,
-        }
-
-        url = self._base_url + self._order_status_path
-
+        if (
+            not self.is_configured()
+            or not self._merchant_key
+            or not self._tenant_id
+            or request.merchant_id != self._tenant_id
+        ):
+            raise ProviderUnavailableError("Paytm credentials not configured for this merchant")
+        body = json.dumps(
+            {"mid": self._merchant_id, "orderId": request.order_id}, separators=(",", ":")
+        )
+        signature = PaytmChecksum.generateSignature(body, self._merchant_key)
+        payload = '{"body":' + body + ',"head":' + json.dumps({"signature": signature}) + "}"
         try:
             response = await self._client.post(
-                url, json=payload, headers={"Content-Type": "application/json"}
+                self._base_url + self._order_status_path,
+                content=payload,
+                headers={"Content-Type": "application/json"},
             )
-        except (httpx.RequestError, httpx.HTTPStatusError) as exc:
+            response.raise_for_status()
+        except httpx.TimeoutException as exc:
             self._record_failure()
-            logger.error("Paytm request failed: %s", exc)
-            raise ProviderUnavailableError(f"Paytm provider unreachable: {exc}") from exc
-
-        raw_response = response.text
-
-        try:
-            data = response.json()
-        except ValueError as exc:
+            raise ProviderUnavailableError("Paytm request timed out") from exc
+        except httpx.HTTPError as exc:
             self._record_failure()
-            raise ProviderResponseError(f"Paytm returned non-JSON response: {exc}") from exc
-
-        # Validate checksum in response if present
-        response_checksum = data.get("checksum", "")
-        if response_checksum and self._merchant_key:
-            expected = self._generate_checksum(
-                {k: str(v) for k, v in data.items() if k != "checksum"},
-                self._merchant_key,
-            )
-            if response_checksum != expected:
-                self._record_failure()
-                raise ChecksumValidationError(
-                    f"Paytm response checksum mismatch for order {request.order_id}"
-                )
-
-        paytm_status = data.get("status", "")
-        txn_id = data.get("txnId")
-
-        result_state = map_paytm_status(paytm_status)
-
+            raise ProviderUnavailableError("Paytm provider unreachable") from exc
+        if len(response.content) > 1024 * 1024:
+            raise ProviderResponseError("Provider response exceeds size limit")
+        data = signed_body(response.text, self._merchant_key)
+        info = data.get("resultInfo")
+        if not isinstance(info, dict) or not isinstance(info.get("resultStatus"), str):
+            raise ProviderResponseError("Missing provider result status")
+        state = map_paytm_status(info["resultStatus"])
+        code = info.get("resultCode")
+        if code in {"501", "335"}:
+            raise ProviderUnavailableError("Paytm provider unavailable or credentials invalid")
+        error_code = None
+        provider_order = data.get("orderId")
+        mid = data.get("mid")
+        amount = None
+        transaction_id = data.get("txnId")
+        if state != VerificationState.NOT_FOUND:
+            if not isinstance(provider_order, str) or not isinstance(mid, str):
+                raise ProviderResponseError("Missing provider order or merchant")
+            if mid != self._merchant_id:
+                state, error_code = VerificationState.MISMATCH, "MERCHANT_MISMATCH"
+            elif provider_order != request.order_id:
+                state, error_code = VerificationState.MISMATCH, "ORDER_MISMATCH"
+        elif (mid is not None and mid != self._merchant_id) or (
+            provider_order is not None and provider_order != request.order_id
+        ):
+            raise ProviderResponseError("Provider lookup scope mismatch")
+        if data.get("txnAmount") is not None:
+            amount = amount_to_paise(data["txnAmount"])
+        if state == VerificationState.VERIFIED:
+            if amount is None or not isinstance(transaction_id, str) or not transaction_id:
+                raise ProviderResponseError("Missing provider amount or transaction")
+            if data.get("baseCurrency", "INR") != "INR":
+                raise ProviderResponseError("Unsupported provider currency")
+            if amount != request.amount_paise:
+                state, error_code = VerificationState.MISMATCH, "AMOUNT_MISMATCH"
+            if data.get("refundAmt") is not None and amount_to_paise(data["refundAmt"]) > 0:
+                state, error_code = VerificationState.MISMATCH, "REFUND_DETECTED"
         self._record_success()
-
+        # Store the unsigned request body; signatures and keys never enter audit evidence.
         return PaytmAdapterResult(
-            order_id=request.order_id,
-            state=result_state,
-            provider_order_id=txn_id,
-            amount_paise=request.amount_paise,
-            error_code=data.get("resultCode"),
-            error_message=data.get("resultMsg"),
-            raw_request=json.dumps(payload),
-            raw_response=raw_response,
+            order_id=provider_order or request.order_id,
+            state=state,
+            provider_order_id=transaction_id if isinstance(transaction_id, str) else None,
+            amount_paise=amount,
+            error_code=error_code,
+            error_message="Provider data does not match the case" if error_code else None,
+            raw_request=body,
+            raw_response=response.text,
         )
-
-    async def close(self) -> None:
-        await self._client.aclose()
