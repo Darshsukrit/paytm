@@ -21,7 +21,7 @@ export async function GET() {
   }
 
   if (
-    process.env.NEXT_PUBLIC_AUTH_MODE === "mock" &&
+    process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_AUTH_MODE === "mock" &&
     token === "mock-dev-session-token"
   ) {
     return NextResponse.json(
