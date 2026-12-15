@@ -27,6 +27,11 @@ def create_access_token(
 def decode_access_token(token: str, settings: Settings) -> Optional[dict[str, object]]:
     """Validate and decode a JWT access token. Returns None on any failure."""
     try:
-        return jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])  # type: ignore[no-any-return]
+        return jwt.decode(
+            token,
+            settings.jwt_secret_key,
+            algorithms=[settings.jwt_algorithm],
+            options={"require_exp": True, "require_sub": True, "require_iat": True},
+        )  # type: ignore[no-any-return]
     except JWTError:
         return None
