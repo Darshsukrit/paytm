@@ -37,10 +37,13 @@ router = APIRouter(prefix="/auth")
 )
 async def register_user(
     body: RegisterRequest,
+    current_user: User = Depends(get_current_user),
     container: Container = Depends(get_container_dep),
     session: AsyncSession = Depends(get_db_session),
 ) -> UserResponse | JSONResponse:
-    """Register a new merchant tenant user with an argon2id-hashed password."""
+    """Provision users within the authenticated administrator's tenant."""
+    if current_user.role != Role.ADMINISTRATOR or body.merchant_id != current_user.merchant_id:
+        raise HTTPException(status_code=403, detail="Tenant administrator required")
     try:
         role = Role(body.role)
     except ValueError:
