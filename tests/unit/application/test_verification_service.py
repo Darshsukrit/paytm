@@ -140,6 +140,7 @@ class TestCreateVerification:
         existing.id = "ver_existing"
         existing.merchant_id = "merchant_1"
         existing.order_id = "order_123"
+        existing.callback_url = None
         existing.amount = Money(paise=1000)
         existing.state = VerificationState.VERIFIED
         existing.created_at = None
