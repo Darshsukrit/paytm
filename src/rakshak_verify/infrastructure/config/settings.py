@@ -7,8 +7,8 @@ Paytm credentials are optional — when absent, live integration reports
 
 from __future__ import annotations
 
-from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings
+from pydantic import Field, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -36,7 +36,8 @@ class Settings(BaseSettings):
     paytm_merchant_id: str | None = None
     paytm_merchant_key: str | None = None
     paytm_base_url: str = "https://securegw.paytm.in"
-    paytm_order_status_path: str = "/theia/api/v3/order/status"
+    paytm_order_status_path: str = "/v3/order/status"
+    paytm_tenant_id: str | None = None
     paytm_adapter_mode: str = Field(
         default="mock",
         pattern="^(mock|live)$",
@@ -66,19 +67,19 @@ class Settings(BaseSettings):
     sarvam_tts_language: str = "hi-IN"  # Hindi (India) default
     sarvam_tts_speaker: str = "meera"
 
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
-        case_sensitive = False
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", case_sensitive=False, extra="ignore"
+    )
 
-    @field_validator("paytm_adapter_mode")
-    @classmethod
-    def _validate_adapter_mode(cls, v: str) -> str:
-        if v == "live" and not (cls.paytm_merchant_id and cls.paytm_merchant_key):
-            raise ValueError(
-                "paytm_adapter_mode=live requires paytm_merchant_id and paytm_merchant_key"
-            )
-        return v
+    @model_validator(mode="after")
+    def validate_provider_configuration(self) -> "Settings":
+        if self.environment != "development" and self.paytm_adapter_mode == "mock":
+            raise ValueError("Mock payment data is restricted to development")
+        if self.paytm_adapter_mode == "live" and not (
+            self.paytm_merchant_id and self.paytm_merchant_key and self.paytm_tenant_id
+        ):
+            raise ValueError("Live Paytm requires MID, merchant key and internal tenant mapping")
+        return self
 
     @field_validator("database_url")
     @classmethod
@@ -90,6 +91,6 @@ class Settings(BaseSettings):
     @field_validator("jwt_secret_key")
     @classmethod
     def _validate_jwt_secret_key(cls, v: str, info: object) -> str:
-        if not v and getattr(info, "data", {}).get("environment") == "production":
-            raise ValueError("JWT_SECRET_KEY environment variable is required in production")
+        if len(v) < 32:
+            raise ValueError("JWT_SECRET_KEY must contain at least 32 characters")
         return v
