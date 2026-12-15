@@ -42,7 +42,7 @@ class PaytmAdapterResult:
     order_id: str
     state: VerificationState
     provider_order_id: Optional[str]
-    amount_paise: int
+    amount_paise: int | None
     error_code: Optional[str]
     error_message: Optional[str]
     raw_request: str
