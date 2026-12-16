@@ -49,35 +49,62 @@ class ComplaintCategory(str, Enum):
 
 _COMPLAINT_KEYWORDS: dict[ComplaintCategory, list[str]] = {
     ComplaintCategory.AMOUNT_NOT_CREDITED: [
-        "not credited", "not received", "beneficiary not credited",
-        "receiver did not get", "payee did not receive",
+        "not credited",
+        "not received",
+        "beneficiary not credited",
+        "receiver did not get",
+        "payee did not receive",
     ],
     ComplaintCategory.AMOUNT_NOT_MERCHANT_CREDITED: [
-        "merchant not credited", "merchant did not receive",
-        "shop did not receive", "vendor not paid",
+        "merchant not credited",
+        "merchant did not receive",
+        "shop did not receive",
+        "vendor not paid",
     ],
     ComplaintCategory.PENDING_TRANSACTION: [
-        "pending", "processing", "under review", "awaiting confirmation",
-        "status unknown", "pending settlement",
+        "pending",
+        "processing",
+        "under review",
+        "awaiting confirmation",
+        "status unknown",
+        "pending settlement",
     ],
     ComplaintCategory.DUPLICATE_TRANSACTION: [
-        "duplicate", "same UTR", "same transaction", "repeated",
-        "double debited", "twice debited",
+        "duplicate",
+        "same UTR",
+        "same transaction",
+        "repeated",
+        "double debited",
+        "twice debited",
     ],
     ComplaintCategory.WRONG_TRANSACTION_REFERENCE: [
-        "wrong reference", "incorrect UTR", "wrong transaction",
-        "UTR does not match", "reference number incorrect",
+        "wrong reference",
+        "incorrect UTR",
+        "wrong transaction",
+        "UTR does not match",
+        "reference number incorrect",
     ],
     ComplaintCategory.REFUND_NOT_RECEIVED: [
-        "refund not received", "refund pending", "refund delayed",
-        "refund processed but not received", "money back not received",
+        "refund not received",
+        "refund has not been received",
+        "refund pending",
+        "refund delayed",
+        "refund processed but not received",
+        "money back not received",
     ],
     ComplaintCategory.SUSPECTED_UNAUTHORIZED: [
-        "unauthorized", "without permission", "not by me",
-        "fraud", "scam", "without my consent",
+        "unauthorized",
+        "without permission",
+        "not by me",
+        "fraud",
+        "scam",
+        "without my consent",
     ],
     ComplaintCategory.OTHER_UNCLEAR: [
-        "other", "unclear", "something else", "different issue",
+        "other",
+        "unclear",
+        "something else",
+        "different issue",
         "not listed above",
     ],
 }
@@ -116,66 +143,17 @@ def classify_complaint(
     Returns:
         ComplaintCategory — one of the 8 defined categories
     """
-    lower = extracted_text.lower() if extracted_text else ""
-
-    # Check each category in priority order
-
-    # 1. SUSPECTED_UNAUTHORIZED — explicit unauthorized/fraud claims
-    unauthorized_keywords = [
-        "unauthorized", "without permission", "not by me",
-        "fraud", "scam", "without my consent",
-    ]
-    if any(kw in lower for kw in unauthorized_keywords):
-        return ComplaintCategory.SUSPECTED_UNAUTHORIZED
-
-    # 2. AMOUNT_NOT_CREDITED — beneficiary not credited
-    amount_not_credited_keywords = [
-        "not credited", "not received", "beneficiary not credited",
-        "receiver did not get", "payee did not receive",
-    ]
-    if any(kw in lower for kw in amount_not_credited_keywords):
-        return ComplaintCategory.AMOUNT_NOT_CREDITED
-
-    # 3. AMOUNT_NOT_MERCHANT_CREDITED — merchant not credited
-    amount_not_merchant_keywords = [
-        "merchant not credited", "merchant did not receive",
-        "shop did not receive", "vendor not paid",
-    ]
-    if any(kw in lower for kw in amount_not_merchant_keywords):
-        return ComplaintCategory.AMOUNT_NOT_MERCHANT_CREDITED
-
-    # 4. PENDING_TRANSACTION — status unknown, pending
-    pending_keywords = [
-        "pending", "processing", "under review", "awaiting confirmation",
-        "status unknown", "pending settlement",
-    ]
-    if any(kw in lower for kw in pending_keywords):
-        return ComplaintCategory.PENDING_TRANSACTION
-
-    # 5. DUPLICATE_TRANSACTION — same UTR/trx ID seen multiple times
-    duplicate_keywords = [
-        "duplicate", "same UTR", "same transaction", "repeated",
-        "double debited", "twice debited",
-    ]
-    if any(kw in lower for kw in duplicate_keywords):
-        return ComplaintCategory.DUPLICATE_TRANSACTION
-
-    # 6. WRONG_TRANSACTION_REFERENCE — reference doesn't match
-    wrong_ref_keywords = [
-        "wrong reference", "incorrect UTR", "wrong transaction",
-        "UTR does not match", "reference number incorrect",
-    ]
-    if any(kw in lower for kw in wrong_ref_keywords):
-        return ComplaintCategory.WRONG_TRANSACTION_REFERENCE
-
-    # 7. REFUND_NOT_RECEIVED — refund not received
-    refund_keywords = [
-        "refund not received", "refund pending", "refund delayed",
-        "refund processed but not received", "money back not received",
-    ]
-    if any(kw in lower for kw in refund_keywords):
-        return ComplaintCategory.REFUND_NOT_RECEIVED
-
-    # 8. OTHER_UNCLEAR — cannot be classified into any specific category
-    # This is the fallback — always matches if nothing else matched
+    lower = extracted_text.casefold() if extracted_text else ""
+    priority = (
+        ComplaintCategory.SUSPECTED_UNAUTHORIZED,
+        ComplaintCategory.REFUND_NOT_RECEIVED,
+        ComplaintCategory.DUPLICATE_TRANSACTION,
+        ComplaintCategory.WRONG_TRANSACTION_REFERENCE,
+        ComplaintCategory.AMOUNT_NOT_MERCHANT_CREDITED,
+        ComplaintCategory.AMOUNT_NOT_CREDITED,
+        ComplaintCategory.PENDING_TRANSACTION,
+    )
+    for category in priority:
+        if any(keyword.casefold() in lower for keyword in _COMPLAINT_KEYWORDS[category]):
+            return category
     return ComplaintCategory.OTHER_UNCLEAR
