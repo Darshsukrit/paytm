@@ -20,6 +20,7 @@ from rakshak_verify.api.routes.webhooks import router as webhooks_router
 from rakshak_verify.api.routes.websocket import router as websocket_router
 from rakshak_verify.api.schemas.error import problem
 from rakshak_verify.application.services.case_service import CaseNotFound, InvalidEvidence
+from rakshak_verify.application.services.protection_errors import WorkflowError
 from rakshak_verify.domain.exceptions import DuplicateRequest
 from rakshak_verify.infrastructure.config.settings import Settings
 from rakshak_verify.infrastructure.di import create_container
@@ -61,7 +62,9 @@ app.include_router(webhooks_router)
 app.include_router(verify_router)
 app.include_router(notifications_router)
 app.include_router(shield_router)
+app.include_router(shield_router, prefix="/api/v1")
 app.include_router(resolve_router)
+app.include_router(resolve_router, prefix="/api/v1")
 app.include_router(websocket_router)
 app.include_router(health_router)
 
@@ -105,3 +108,8 @@ async def server_error_handler(request: Request, exc: Exception) -> Response:
             instance=request.url.path,
         ).model_dump(),
     )
+
+
+@app.exception_handler(WorkflowError)
+async def workflow_error(request: Request, exc: WorkflowError) -> Response:
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
