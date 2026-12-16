@@ -5,12 +5,19 @@ import { AUTH_COOKIE_NAME } from "@/lib/auth/constants";
 const BACKEND_URL = process.env.BACKEND_API_URL || "http://localhost:8000";
 const MAX_BODY = 10 * 1024 * 1024 + 65536;
 
-export async function proxyVerify(request: Request, path: string) {
+export async function proxyBackend(request: Request, path: string) {
   const token = (await cookies()).get(AUTH_COOKIE_NAME)?.value;
   if (!token) return NextResponse.json({ detail: "Not authenticated" }, { status: 401 });
   if (request.method !== "GET") {
     const origin = request.headers.get("origin");
-    if (origin && origin !== new URL(request.url).origin) {
+    const expectedOrigin = new URL(request.url);
+    // Next.js may normalize request.url to its internal hostname.
+    // Host is the browser-facing authority and cannot be set by browser scripts.
+    const host = request.headers.get("host");
+    if (host) expectedOrigin.host = host;
+    const protocol = request.headers.get("x-forwarded-proto");
+    if (protocol === "https" || protocol === "http") expectedOrigin.protocol = protocol + ":";
+    if (origin && origin !== expectedOrigin.origin) {
       return NextResponse.json({ detail: "Invalid request origin" }, { status: 403 });
     }
   }
@@ -40,7 +47,7 @@ export async function proxyVerify(request: Request, path: string) {
     body = bytes.buffer;
   }
   try {
-    const upstream = await fetch(`${BACKEND_URL}/api/v1/verify/cases${path}`, {
+    const upstream = await fetch(`${BACKEND_URL}${path}`, {
       method: request.method, headers, body, cache: "no-store",
       signal: AbortSignal.timeout(90_000),
     });
@@ -53,4 +60,8 @@ export async function proxyVerify(request: Request, path: string) {
       { detail: "Verification service is currently unavailable." }, { status: 503 },
     );
   }
+}
+
+export function proxyVerify(request: Request, path: string) {
+  return proxyBackend(request, "/api/v1/verify/cases" + path);
 }
