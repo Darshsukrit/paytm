@@ -935,31 +935,256 @@
         ]
       }
     },
-    "/shield/analyze": {
-      "post": {
+    "/shield/config": {
+      "get": {
         "tags": [
-          "shield"
+          "Shield"
         ],
-        "summary": "Analyze Payment Context",
-        "description": "Analyze payment context for consumer protection risks.\n\nSupported input types via input_type field:\n- \"sms\": SMS text message analysis for suspicious indicators\n- \"qr_context\": QR code data analysis\n- \"beneficiary\": Beneficiary familiarity intelligence\n- \"amount\": Amount anomaly analysis\n\nAll outputs are advisory only — never independently confirms or authorizes\na payment. AI provider must not return authoritative financial risk decision.\n\nArgs:\n    input_data: Payment context input with merchant_id, input_type,\n        input_reference, input_payload, and consent\n    service: Injected ShieldService dependency\n\nReturns:\n    Risk assessment with risk level, extracted indicators, and advisory explanation",
-        "operationId": "analyze_payment_context_shield_analyze_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentContextInput"
-              }
-            }
-          },
-          "required": true
-        },
+        "summary": "Config",
+        "operationId": "config_shield_config_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RiskAssessmentOutput"
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "type": "object",
+                  "title": "Response Config Shield Config Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/shield/analyze": {
+      "post": {
+        "tags": [
+          "Shield"
+        ],
+        "summary": "Analyze",
+        "operationId": "analyze_shield_analyze_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload.",
+              "title": "Idempotency-Key"
+            },
+            "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShieldInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShieldOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/shield/analyses": {
+      "get": {
+        "tags": [
+          "Shield"
+        ],
+        "summary": "Analyses",
+        "operationId": "analyses_shield_analyses_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShieldList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/shield/analyses/{analysis_id}": {
+      "get": {
+        "tags": [
+          "Shield"
+        ],
+        "summary": "Detail",
+        "operationId": "detail_shield_analyses__analysis_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "analysis_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Analysis Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShieldOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/shield/analyses/{analysis_id}/history": {
+      "get": {
+        "tags": [
+          "Shield"
+        ],
+        "summary": "History",
+        "operationId": "history_shield_analyses__analysis_id__history_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "analysis_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Analysis Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryOutput"
                 }
               }
             }
@@ -980,28 +1205,45 @@
     "/shield/sms/analyze": {
       "post": {
         "tags": [
-          "shield"
+          "Shield"
         ],
-        "summary": "Analyze Sms Suspicious Indicators",
-        "description": "Analyze SMS message for suspicious indicators.\n\nExtracts structured suspicious indicators from SMS text:\n- Urgency/pressure language\n- Coercion/threats\n- Suspicious collect-payment language\n- Impersonation claims\n- Unusual beneficiary instructions\n- Advance payment requests\n- Unusual/large amount references\n\nAll indications are advisory only. AI provider must not return authoritative\nfinancial risk decision. All extracted data is untrusted and requires further\nvalidation.\n\nArgs:\n    input_data: SMS analysis input with merchant_id, sms_text, and consent\n    service: Injected ShieldService dependency\n\nReturns:\n    Risk level, detected indicators, and advisory explanation",
-        "operationId": "analyze_sms_suspicious_indicators_shield_sms_analyze_post",
+        "summary": "Sms",
+        "operationId": "sms_shield_sms_analyze_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload.",
+              "title": "Idempotency-Key"
+            },
+            "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SmsAnalysisInput"
+                "$ref": "#/components/schemas/SmsInput"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SmsAnalysisOutput"
+                  "$ref": "#/components/schemas/ShieldOutput"
                 }
               }
             }
@@ -1022,28 +1264,45 @@
     "/shield/qr/analyze": {
       "post": {
         "tags": [
-          "shield"
+          "Shield"
         ],
-        "summary": "Analyze Qr Code",
-        "description": "Analyze QR code data for consumer protection.\n\nExtracts payment intent, VPA, beneficiary info, amount, currency,\ntransaction reference, and validation status from QR code data.\n\nSafety guarantees:\n- Never opens arbitrary QR URLs\n- Never initiates payment operations\n- Malformed/suspicious QR data → UNSAFE/MALFORMED status, not silently accepted\n- All extracted data is untrusted and requires further validation\n- QR parsing does not establish beneficiary authenticity or payment confirmation\n\nArgs:\n    input_data: QR analysis input with merchant_id, qr_data, and optional filename\n    service: Injected ShieldService dependency\n\nReturns:\n    QR analysis result with payment intent, VPA, beneficiary info, amount,\n    currency, transaction reference, and validation status",
-        "operationId": "analyze_qr_code_shield_qr_analyze_post",
+        "summary": "Qr",
+        "operationId": "qr_shield_qr_analyze_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload.",
+              "title": "Idempotency-Key"
+            },
+            "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/QrAnalysisInput"
+                "$ref": "#/components/schemas/QrInput"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QrAnalysisOutput"
+                  "$ref": "#/components/schemas/ShieldOutput"
                 }
               }
             }
@@ -1061,14 +1320,168 @@
         }
       }
     },
-    "/shield/risk/{analysis_id}": {
+    "/api/v1/shield/config": {
       "get": {
         "tags": [
-          "shield"
+          "Shield"
         ],
-        "summary": "Get Risk Assessment",
-        "description": "Retrieve a previously computed risk assessment.\n\nArgs:\n    analysis_id: The analysis request ID\n    service: Injected ShieldService dependency\n\nReturns:\n    Risk assessment data if found, or 404 if not found",
-        "operationId": "get_risk_assessment_shield_risk__analysis_id__get",
+        "summary": "Config",
+        "operationId": "config_api_v1_shield_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "type": "object",
+                  "title": "Response Config Api V1 Shield Config Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/shield/analyze": {
+      "post": {
+        "tags": [
+          "Shield"
+        ],
+        "summary": "Analyze",
+        "operationId": "analyze_api_v1_shield_analyze_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload.",
+              "title": "Idempotency-Key"
+            },
+            "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShieldInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShieldOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shield/analyses": {
+      "get": {
+        "tags": [
+          "Shield"
+        ],
+        "summary": "Analyses",
+        "operationId": "analyses_api_v1_shield_analyses_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShieldList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shield/analyses/{analysis_id}": {
+      "get": {
+        "tags": [
+          "Shield"
+        ],
+        "summary": "Detail",
+        "operationId": "detail_api_v1_shield_analyses__analysis_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "analysis_id",
@@ -1086,9 +1499,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Get Risk Assessment Shield Risk  Analysis Id  Get"
+                  "$ref": "#/components/schemas/ShieldOutput"
                 }
               }
             }
@@ -1106,31 +1517,325 @@
         }
       }
     },
-    "/resolve/complaint": {
-      "post": {
+    "/api/v1/shield/analyses/{analysis_id}/history": {
+      "get": {
         "tags": [
-          "resolve"
+          "Shield"
         ],
-        "summary": "Submit Complaint",
-        "description": "Submit a complaint intake record (text or voice recording).\n\nSupported input types:\n- Text complaint via customer_text_or_voice_ref\n- Voice recording via Sarvam STT integration (where credentials available)\n\nArgs:\n    input_data: Complaint submission with merchant_id, customer_text_or_voice_ref, and consent\n    service: Injected ResolveService dependency\n\nReturns:\n    Complaint receipt with complaint ID and initial status",
-        "operationId": "submit_complaint_resolve_complaint_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ComplaintSubmission"
-              }
+        "summary": "History",
+        "operationId": "history_api_v1_shield_analyses__analysis_id__history_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "analysis_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Analysis Id"
             }
           },
-          "required": true
-        },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ComplaintReceipt"
+                  "$ref": "#/components/schemas/HistoryOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shield/sms/analyze": {
+      "post": {
+        "tags": [
+          "Shield"
+        ],
+        "summary": "Sms",
+        "operationId": "sms_api_v1_shield_sms_analyze_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload.",
+              "title": "Idempotency-Key"
+            },
+            "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShieldOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shield/qr/analyze": {
+      "post": {
+        "tags": [
+          "Shield"
+        ],
+        "summary": "Qr",
+        "operationId": "qr_api_v1_shield_qr_analyze_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload.",
+              "title": "Idempotency-Key"
+            },
+            "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QrInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShieldOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resolve/config": {
+      "get": {
+        "tags": [
+          "Resolve"
+        ],
+        "summary": "Config",
+        "operationId": "config_resolve_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "type": "object",
+                  "title": "Response Config Resolve Config Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/resolve/cases": {
+      "post": {
+        "tags": [
+          "Resolve"
+        ],
+        "summary": "Create",
+        "operationId": "create_resolve_cases_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload.",
+              "title": "Idempotency-Key"
+            },
+            "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComplaintInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Resolve"
+        ],
+        "summary": "Cases",
+        "operationId": "cases_resolve_cases_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeList"
                 }
               }
             }
@@ -1151,16 +1856,15 @@
     "/resolve/classify": {
       "post": {
         "tags": [
-          "resolve"
+          "Resolve"
         ],
-        "summary": "Classify Complaint",
-        "description": "Classify a submitted complaint into one of 8 categories.\n\nUses deterministic rule-based classification — AI classification layer may\npropose a category but must validate all extracted fields before classification.\n\nDo not invent missing transaction identifiers. Do not claim that a transaction\nwas located merely because an AI model extracted a plausible reference number.\n\nArgs:\n    input_data: Complaint submission (merchant_id, customer_text_or_voice_ref, consent)\n    service: Injected ResolveService dependency\n\nReturns:\n    Complaint classification with category and associated transaction info",
-        "operationId": "classify_complaint_resolve_classify_post",
+        "summary": "Classify",
+        "operationId": "classify_resolve_classify_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ComplaintSubmission"
+                "$ref": "#/components/schemas/ComplaintInput"
               }
             }
           },
@@ -1172,157 +1876,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ComplaintClassification"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/resolve/case": {
-      "post": {
-        "tags": [
-          "resolve"
-        ],
-        "summary": "Create Dispute Case",
-        "description": "Create a new dispute case with initial state RECEIVED.\n\nReuses existing Verify transaction records and evidence system.\nDoes not create a separate transaction ledger.\n\nArgs:\n    merchant_id: The merchant identifier\n    customer_reference: Customer's reference/identifier\n    complaint_category: The complaint category (from classification)\n    original_complaint: The original complaint text\n    associated_verification_id: FK → verification_requests.id\n    service: Injected ResolveService dependency\n\nReturns:\n    Dispute case output with initial state and metadata",
-        "operationId": "create_dispute_case_resolve_case_post",
-        "parameters": [
-          {
-            "name": "merchant_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Merchant Id"
-            }
-          },
-          {
-            "name": "customer_reference",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Customer Reference"
-            }
-          },
-          {
-            "name": "complaint_category",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Complaint Category"
-            }
-          },
-          {
-            "name": "original_complaint",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Original Complaint"
-            }
-          },
-          {
-            "name": "associated_verification_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Associated Verification Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DisputeCaseOutput"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/resolve/case/{case_id}/state": {
-      "put": {
-        "tags": [
-          "resolve"
-        ],
-        "summary": "Transition Dispute State",
-        "description": "Transition a dispute case to a new state (enforces legal transitions).\n\nEnforces explicit legal transitions through the 12-state machine.\nUnauthorized or ambiguous transitions are rejected.\n\nArgs:\n    case_id: The dispute case ID\n    new_state: The target state\n    actor: The actor performing the transition (user ID)\n    reason: The reason for the transition\n    service: Injected ResolveService dependency\n\nReturns:\n    Success/failure status",
-        "operationId": "transition_dispute_state_resolve_case__case_id__state_put",
-        "parameters": [
-          {
-            "name": "case_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Case Id"
-            }
-          },
-          {
-            "name": "new_state",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/DisputeState"
-            }
-          },
-          {
-            "name": "actor",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Actor"
-            }
-          },
-          {
-            "name": "reason",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Reason"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
                   "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Transition Dispute State Resolve Case  Case Id  State Put"
+                  "title": "Response Classify Resolve Classify Post"
                 }
               }
             }
@@ -1337,17 +1895,26 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
-    "/resolve/case/{case_id}": {
+    "/resolve/cases/{case_id}": {
       "get": {
         "tags": [
-          "resolve"
+          "Resolve"
         ],
-        "summary": "Get Dispute Case",
-        "description": "Retrieve a dispute case with full metadata.\n\nArgs:\n    case_id: The dispute case ID\n    service: Injected ResolveService dependency\n\nReturns:\n    Dispute case output with current state and metadata",
-        "operationId": "get_dispute_case_resolve_case__case_id__get",
+        "summary": "Detail",
+        "operationId": "detail_resolve_cases__case_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "case_id",
@@ -1365,7 +1932,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DisputeCaseOutput"
+                  "$ref": "#/components/schemas/DisputeOutput"
                 }
               }
             }
@@ -1383,14 +1950,18 @@
         }
       }
     },
-    "/resolve/case/{case_id}/policy": {
+    "/resolve/cases/{case_id}/policy": {
       "get": {
         "tags": [
-          "resolve"
+          "Resolve"
         ],
-        "summary": "Evaluate Dispute Policy",
-        "description": "Evaluate applicable RBI policy for a dispute case.\n\nIntegrates the versioned policy engine with effective dates, TAT calculations,\nand compensation conditions.\n\nArgs:\n    case_id: The dispute case ID\n    service: Injected ResolveService dependency\n\nReturns:\n    Policy evaluation result with result (APPROVE/REJECT/MANUAL_REVIEW)\n    and TAT deadline",
-        "operationId": "evaluate_dispute_policy_resolve_case__case_id__policy_get",
+        "summary": "Policy",
+        "operationId": "policy_resolve_cases__case_id__policy_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "case_id",
@@ -1408,7 +1979,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PolicyEvaluationOutput"
+                  "$ref": "#/components/schemas/PolicyOutput"
                 }
               }
             }
@@ -1426,14 +1997,18 @@
         }
       }
     },
-    "/resolve/case/{case_id}/approval": {
+    "/resolve/cases/{case_id}/actions": {
       "post": {
         "tags": [
-          "resolve"
+          "Resolve"
         ],
-        "summary": "Approve Resolution",
-        "description": "Process human approval for a resolution proposal.\n\nMandatory human approval for consequential operations where authorization\nor liability is uncertain. Enforce reviewer permissions. Record approval\nreason, timestamp and outcome. Prevent unauthorized self-approval where\nseparation of duties is required. Every approval decision creates an audit event.\n\nArgs:\n    case_id: The dispute case ID\n    approval_action: The approval action (approver_id, action, reason)\n    service: Injected ResolveService dependency\n\nReturns:\n    Approval outcome with new state and updated timestamp",
-        "operationId": "approve_resolution_resolve_case__case_id__approval_post",
+        "summary": "Action",
+        "operationId": "action_resolve_cases__case_id__actions_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "case_id",
@@ -1443,6 +2018,17 @@
               "type": "string",
               "title": "Case Id"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload.",
+              "title": "Idempotency-Key"
+            },
+            "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload."
           }
         ],
         "requestBody": {
@@ -1450,7 +2036,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ApprovalAction"
+                "$ref": "#/components/schemas/CaseAction"
               }
             }
           }
@@ -1461,7 +2047,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApprovalOutcome"
+                  "$ref": "#/components/schemas/DisputeOutput"
                 }
               }
             }
@@ -1479,14 +2065,354 @@
         }
       }
     },
-    "/resolve/case/{case_id}/history": {
+    "/resolve/cases/{case_id}/history": {
       "get": {
         "tags": [
-          "resolve"
+          "Resolve"
         ],
-        "summary": "Get Case History",
-        "description": "Retrieve the full audit trail/history for a dispute case.\n\nSupports appropriate events: Complaint received. Complaint classified.\nAdditional information requested. Case under review. Resolution proposed.\nApproval required. Case escalated. Case resolved. Case closed.\n\nArgs:\n    case_id: The dispute case ID\n    service: Injected ResolveService dependency\n\nReturns:\n    Case history with state transitions, approvals, escalations, policy evaluations",
-        "operationId": "get_case_history_resolve_case__case_id__history_get",
+        "summary": "History",
+        "operationId": "history_resolve_cases__case_id__history_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resolve/cases/{case_id}/approval": {
+      "post": {
+        "tags": [
+          "Resolve"
+        ],
+        "summary": "Approval",
+        "operationId": "approval_resolve_cases__case_id__approval_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload.",
+              "title": "Idempotency-Key"
+            },
+            "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/resolve/config": {
+      "get": {
+        "tags": [
+          "Resolve"
+        ],
+        "summary": "Config",
+        "operationId": "config_api_v1_resolve_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "type": "object",
+                  "title": "Response Config Api V1 Resolve Config Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/resolve/cases": {
+      "post": {
+        "tags": [
+          "Resolve"
+        ],
+        "summary": "Create",
+        "operationId": "create_api_v1_resolve_cases_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload.",
+              "title": "Idempotency-Key"
+            },
+            "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComplaintInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Resolve"
+        ],
+        "summary": "Cases",
+        "operationId": "cases_api_v1_resolve_cases_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/resolve/classify": {
+      "post": {
+        "tags": [
+          "Resolve"
+        ],
+        "summary": "Classify",
+        "operationId": "classify_api_v1_resolve_classify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComplaintInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Classify Api V1 Resolve Classify Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/resolve/cases/{case_id}": {
+      "get": {
+        "tags": [
+          "Resolve"
+        ],
+        "summary": "Detail",
+        "operationId": "detail_api_v1_resolve_cases__case_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "case_id",
@@ -1504,9 +2430,260 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Get Case History Resolve Case  Case Id  History Get"
+                  "$ref": "#/components/schemas/DisputeOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/resolve/cases/{case_id}/policy": {
+      "get": {
+        "tags": [
+          "Resolve"
+        ],
+        "summary": "Policy",
+        "operationId": "policy_api_v1_resolve_cases__case_id__policy_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/resolve/cases/{case_id}/actions": {
+      "post": {
+        "tags": [
+          "Resolve"
+        ],
+        "summary": "Action",
+        "operationId": "action_api_v1_resolve_cases__case_id__actions_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload.",
+              "title": "Idempotency-Key"
+            },
+            "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/resolve/cases/{case_id}/history": {
+      "get": {
+        "tags": [
+          "Resolve"
+        ],
+        "summary": "History",
+        "operationId": "history_api_v1_resolve_cases__case_id__history_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/resolve/cases/{case_id}/approval": {
+      "post": {
+        "tags": [
+          "Resolve"
+        ],
+        "summary": "Approval",
+        "operationId": "approval_api_v1_resolve_cases__case_id__approval_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload.",
+              "title": "Idempotency-Key"
+            },
+            "description": "16-64 characters: letters, digits, underscores, or hyphens. Reuse only for the same payload."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeOutput"
                 }
               }
             }
@@ -1599,66 +2776,6 @@
           "evidence_id"
         ],
         "title": "AnalyzeRequest"
-      },
-      "ApprovalAction": {
-        "properties": {
-          "approver_id": {
-            "type": "string",
-            "title": "Approver Id",
-            "description": "User ID of the approver"
-          },
-          "action": {
-            "type": "string",
-            "title": "Action",
-            "description": "Action: \"APPROVE\" | \"REJECT\" | \"REQUEST_MORE_INFO\" | \"ESCALATE\""
-          },
-          "reason": {
-            "type": "string",
-            "title": "Reason",
-            "description": "Human-readable reason"
-          }
-        },
-        "type": "object",
-        "required": [
-          "approver_id",
-          "action",
-          "reason"
-        ],
-        "title": "ApprovalAction",
-        "description": "Input for approval workflow (shared by Shield and Resolve)."
-      },
-      "ApprovalOutcome": {
-        "properties": {
-          "approved": {
-            "type": "boolean",
-            "title": "Approved",
-            "description": "Whether approval was granted"
-          },
-          "outcome": {
-            "type": "string",
-            "title": "Outcome",
-            "description": "Outcome: approved/rejected/info_requested/escalated"
-          },
-          "new_state": {
-            "type": "string",
-            "title": "New State",
-            "description": "Resulting state string"
-          },
-          "updated_at": {
-            "type": "string",
-            "title": "Updated At",
-            "description": "ISO timestamp"
-          }
-        },
-        "type": "object",
-        "required": [
-          "approved",
-          "outcome",
-          "new_state",
-          "updated_at"
-        ],
-        "title": "ApprovalOutcome",
-        "description": "Output from approval workflow (shared by Shield and Resolve)."
       },
       "AuditEvent": {
         "properties": {
@@ -1769,6 +2886,43 @@
           "file"
         ],
         "title": "Body_upload_evidence_api_v1_verify_cases__case_id__evidence_post"
+      },
+      "CaseAction": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "add_information",
+              "request_information",
+              "escalate",
+              "propose",
+              "approve",
+              "reject",
+              "resolve",
+              "close"
+            ],
+            "title": "Action"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 5,
+            "title": "Reason"
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Expected Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "reason",
+          "expected_version"
+        ],
+        "title": "CaseAction"
       },
       "CaseListResponse": {
         "properties": {
@@ -1886,122 +3040,69 @@
         ],
         "title": "CaseResponse"
       },
-      "ComplaintClassification": {
-        "properties": {
-          "complaint_category": {
-            "type": "string",
-            "title": "Complaint Category",
-            "description": "One of 8 categories"
-          },
-          "transaction_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Transaction Id",
-            "description": "Associated verification_request ID (optional)"
-          },
-          "amount_paise": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Amount Paise",
-            "description": "Associated amount (optional)"
-          },
-          "timestamp": {
-            "type": "string",
-            "title": "Timestamp",
-            "description": "When the transaction occurred"
-          },
-          "payment_channel": {
-            "type": "string",
-            "title": "Payment Channel",
-            "description": "e.g., \"UPI\", \"IMPS\", \"NEFT\", \"RTGS\", \"CREDIT_CARD\""
-          },
-          "confidence": {
-            "type": "number",
-            "title": "Confidence",
-            "description": "0.0 to 1.0, informational only",
-            "default": 1.0
-          }
-        },
-        "type": "object",
-        "required": [
-          "complaint_category",
-          "timestamp",
-          "payment_channel"
+      "ComplaintCategory": {
+        "type": "string",
+        "enum": [
+          "amount_not_credited",
+          "amount_not_merchant_credited",
+          "pending_transaction",
+          "duplicate_transaction",
+          "wrong_transaction_reference",
+          "refund_not_received",
+          "suspected_unauthorized",
+          "other_unclear"
         ],
-        "title": "ComplaintClassification",
-        "description": "Output from complaint classification (Resolve)."
+        "title": "ComplaintCategory",
+        "description": "8 complaint categories as specified in Phase 2 instructions."
       },
-      "ComplaintReceipt": {
+      "ComplaintInput": {
         "properties": {
-          "complaint_id": {
+          "complaint_text": {
             "type": "string",
-            "title": "Complaint Id",
-            "description": "Unique complaint identifier"
+            "maxLength": 8000,
+            "minLength": 5,
+            "title": "Complaint Text"
+          },
+          "transaction_reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transaction Reference"
           },
           "customer_reference": {
             "type": "string",
+            "maxLength": 128,
             "title": "Customer Reference",
-            "description": "Customer reference/identifier"
+            "default": ""
           },
-          "status": {
+          "data_mode": {
             "type": "string",
-            "pattern": "^(RECEIVED|CLASSIFIED|IN_PROGRESS|RESOLVED|CLOSED)$",
-            "title": "Status",
-            "description": "Current status"
-          },
-          "submitted_at": {
-            "type": "string",
-            "title": "Submitted At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "complaint_id",
-          "customer_reference",
-          "status",
-          "submitted_at"
-        ],
-        "title": "ComplaintReceipt",
-        "description": "Receipt for complaint submission (Resolve)."
-      },
-      "ComplaintSubmission": {
-        "properties": {
-          "merchant_id": {
-            "type": "string",
-            "title": "Merchant Id",
-            "description": "Merchant identifier"
-          },
-          "customer_text_or_voice_ref": {
-            "type": "string",
-            "title": "Customer Text Or Voice Ref",
-            "description": "Text or voice recording reference"
+            "enum": [
+              "actual",
+              "mock"
+            ],
+            "title": "Data Mode",
+            "default": "actual"
           },
           "consent": {
             "type": "boolean",
-            "title": "Consent",
-            "description": "Whether user consent for analysis was obtained"
+            "const": true,
+            "title": "Consent"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "merchant_id",
-          "customer_text_or_voice_ref",
+          "complaint_text",
           "consent"
         ],
-        "title": "ComplaintSubmission",
-        "description": "Input for complaint submission (Resolve)."
+        "title": "ComplaintInput"
       },
       "CreateCaseRequest": {
         "properties": {
@@ -2027,113 +3128,162 @@
         ],
         "title": "CreateCaseRequest"
       },
-      "DisputeCaseOutput": {
+      "DisputeList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DisputeOutput"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "limit",
+          "offset"
+        ],
+        "title": "DisputeList"
+      },
+      "DisputeOutput": {
         "properties": {
           "case_id": {
             "type": "string",
-            "title": "Case Id",
-            "description": "Dispute case ID"
+            "title": "Case Id"
           },
-          "merchant_id": {
+          "complaint_text": {
             "type": "string",
-            "title": "Merchant Id",
-            "description": "Merchant identifier"
+            "title": "Complaint Text"
           },
           "customer_reference": {
             "type": "string",
-            "title": "Customer Reference",
-            "description": "Customer reference/identifier"
+            "title": "Customer Reference"
           },
-          "complaint_category": {
-            "type": "string",
-            "title": "Complaint Category",
-            "description": "Complaint category"
+          "category": {
+            "$ref": "#/components/schemas/ComplaintCategory"
           },
-          "original_complaint": {
-            "type": "string",
-            "title": "Original Complaint",
-            "description": "Original complaint text"
-          },
-          "associated_transaction_id": {
-            "type": "string",
-            "title": "Associated Transaction Id",
-            "description": "FK → verification_requests.id",
-            "default": ""
-          },
-          "current_state": {
-            "type": "string",
-            "title": "Current State",
-            "description": "Current state RECEIVED → CLOSED"
-          },
-          "assigned_reviewer": {
-            "type": "string",
-            "title": "Assigned Reviewer",
-            "description": "User ID of assigned reviewer",
-            "default": ""
-          },
-          "approval_required": {
-            "type": "boolean",
-            "title": "Approval Required",
-            "description": "Whether approval is required",
-            "default": true
-          },
-          "resolution_proposal": {
+          "verification_id": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Resolution Proposal",
-            "description": "AI-generated resolution proposal"
+            "title": "Verification Id"
+          },
+          "verification_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification State"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "is_simulated": {
+            "type": "boolean",
+            "title": "Is Simulated"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal"
+          },
+          "proposed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed By"
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution"
+          },
+          "available_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Available Actions"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/PolicyOutput"
           },
           "created_at": {
             "type": "string",
-            "title": "Created At",
-            "description": "ISO timestamp"
+            "format": "date-time",
+            "title": "Created At"
           },
           "updated_at": {
             "type": "string",
-            "title": "Updated At",
-            "description": "ISO timestamp"
+            "format": "date-time",
+            "title": "Updated At"
           }
         },
         "type": "object",
         "required": [
           "case_id",
-          "merchant_id",
+          "complaint_text",
           "customer_reference",
-          "complaint_category",
-          "original_complaint",
-          "current_state",
+          "category",
+          "verification_id",
+          "verification_state",
+          "state",
+          "is_simulated",
+          "version",
+          "created_by",
+          "proposal",
+          "proposed_by",
+          "resolution",
+          "available_actions",
+          "policy",
           "created_at",
           "updated_at"
         ],
-        "title": "DisputeCaseOutput",
-        "description": "Output from dispute case retrieval (Resolve)."
-      },
-      "DisputeState": {
-        "type": "string",
-        "enum": [
-          "RECEIVED",
-          "CLASSIFIED",
-          "EVIDENCE_RETRIEVED",
-          "TAT_EVALUATED",
-          "AWAITING_APPROVAL",
-          "RESOLUTION_PROPOSED",
-          "AUTO_ACTION_ELIGIBLE",
-          "SUBMITTED",
-          "ESCALATED",
-          "RESOLVED",
-          "CLOSED",
-          "frozenset({'RESOLVED', 'CLOSED'})",
-          "{'RECEIVED': frozenset({'CLASSIFIED'}), 'CLASSIFIED': frozenset({'AWAITING_APPROVAL', 'EVIDENCE_RETRIEVED'}), 'EVIDENCE_RETRIEVED': frozenset({'AWAITING_APPROVAL', 'TAT_EVALUATED'}), 'TAT_EVALUATED': frozenset({'RESOLUTION_PROPOSED'}), 'AWAITING_APPROVAL': frozenset({'ESCALATED', 'RESOLUTION_PROPOSED'}), 'RESOLUTION_PROPOSED': frozenset({'ESCALATED', 'AUTO_ACTION_ELIGIBLE'}), 'AUTO_ACTION_ELIGIBLE': frozenset({'ESCALATED', 'SUBMITTED'}), 'SUBMITTED': frozenset({'RESOLVED', 'ESCALATED', 'CLOSED'}), 'ESCALATED': frozenset({'RESOLVED', 'CLOSED'})}"
-        ],
-        "title": "DisputeState",
-        "description": "12-state dispute case workflow states."
+        "title": "DisputeOutput"
       },
       "EvidenceRecord": {
         "properties": {
@@ -2324,6 +3474,104 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HistoryItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "old_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old State"
+          },
+          "new_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New State"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "actor",
+          "old_state",
+          "new_state",
+          "details",
+          "created_at"
+        ],
+        "title": "HistoryItem"
+      },
+      "HistoryOutput": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "limit",
+          "offset"
+        ],
+        "title": "HistoryOutput"
       },
       "LoginRequest": {
         "properties": {
@@ -2574,109 +3822,101 @@
         "title": "NotificationResponse",
         "description": "Notification response schema."
       },
-      "PaymentContextInput": {
-        "properties": {
-          "merchant_id": {
-            "type": "string",
-            "title": "Merchant Id",
-            "description": "Merchant identifier"
-          },
-          "input_type": {
-            "type": "string",
-            "title": "Input Type",
-            "description": "Input type: \"sms\" | \"whatsapp\" | \"qr_context\" | \"beneficiary\" | \"amount\""
-          },
-          "input_reference": {
-            "type": "string",
-            "title": "Input Reference",
-            "description": "Reference to the original message/QR/beneficiary record"
-          },
-          "input_payload": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Input Payload",
-            "description": "Raw message/QR/beneficiary data"
-          },
-          "consent": {
-            "type": "boolean",
-            "title": "Consent",
-            "description": "Whether user consent for analysis was obtained"
-          }
-        },
-        "type": "object",
-        "required": [
-          "merchant_id",
-          "input_type",
-          "input_reference",
-          "input_payload",
-          "consent"
-        ],
-        "title": "PaymentContextInput",
-        "description": "Input for payment context analysis (Shield)."
-      },
-      "PolicyEvaluationOutput": {
+      "PolicyOutput": {
         "properties": {
           "policy_id": {
             "type": "string",
             "title": "Policy Id",
-            "description": "Policy identifier"
+            "default": "manual_grievance_review"
           },
           "policy_version": {
             "type": "string",
             "title": "Policy Version",
-            "description": "Policy version"
-          },
-          "transaction_classification": {
-            "type": "string",
-            "title": "Transaction Classification",
-            "description": "Transaction classification"
-          },
-          "evaluation_inputs": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Evaluation Inputs",
-            "description": "Evaluation inputs dictionary"
+            "default": "1"
           },
           "result": {
             "type": "string",
+            "const": "MANUAL_REVIEW",
             "title": "Result",
-            "description": "Result: APPROVE/REJECT/MANUAL_REVIEW"
+            "default": "MANUAL_REVIEW"
           },
           "explanation": {
             "type": "string",
-            "title": "Explanation",
-            "description": "Human-readable explanation"
+            "title": "Explanation"
           },
-          "tat_start_condition": {
-            "type": "string",
-            "title": "Tat Start Condition",
-            "description": "When TAT clock started"
+          "verification_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Id"
+          },
+          "verification_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification State"
+          },
+          "amount_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Paise"
           },
           "tat_deadline": {
-            "type": "string",
-            "title": "Tat Deadline",
-            "description": "RBI-mandated TAT deadline"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tat Deadline"
           },
           "compensation_eligible": {
-            "type": "boolean",
-            "title": "Compensation Eligible",
-            "description": "Whether compensation conditions met"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compensation Eligible"
+          },
+          "source_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Reference"
           }
         },
         "type": "object",
         "required": [
-          "policy_id",
-          "policy_version",
-          "transaction_classification",
-          "evaluation_inputs",
-          "result",
-          "explanation",
-          "tat_start_condition",
-          "tat_deadline",
-          "compensation_eligible"
+          "explanation"
         ],
-        "title": "PolicyEvaluationOutput",
-        "description": "Output from policy evaluation (Resolve)."
+        "title": "PolicyOutput"
       },
       "ProblemDetail": {
         "properties": {
@@ -2729,101 +3969,36 @@
         "title": "ProblemDetail",
         "description": "RFC 7807 Problem Details object."
       },
-      "QrAnalysisInput": {
+      "QrInput": {
         "properties": {
-          "merchant_id": {
-            "type": "string",
-            "title": "Merchant Id",
-            "description": "Merchant identifier"
-          },
           "qr_data": {
             "type": "string",
-            "title": "Qr Data",
-            "description": "QR code data string"
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Qr Data"
           },
-          "filename": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+          "data_mode": {
+            "type": "string",
+            "enum": [
+              "actual",
+              "mock"
             ],
-            "title": "Filename",
-            "description": "Optional filename reference"
+            "title": "Data Mode",
+            "default": "actual"
+          },
+          "consent": {
+            "type": "boolean",
+            "const": true,
+            "title": "Consent"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "merchant_id",
-          "qr_data"
+          "qr_data",
+          "consent"
         ],
-        "title": "QrAnalysisInput",
-        "description": "Input for QR code analysis (Shield)."
-      },
-      "QrAnalysisOutput": {
-        "properties": {
-          "payment_intent": {
-            "type": "string",
-            "title": "Payment Intent",
-            "description": "PAY | COLLECT | UNKNOWN"
-          },
-          "vpa": {
-            "type": "string",
-            "title": "Vpa",
-            "description": "Virtual Payment Address, may be empty"
-          },
-          "beneficiary_name": {
-            "type": "string",
-            "title": "Beneficiary Name",
-            "description": "Displayed payee name, may be empty"
-          },
-          "amount": {
-            "type": "integer",
-            "title": "Amount",
-            "description": "Amount in paise, 0 if not present"
-          },
-          "currency": {
-            "type": "string",
-            "title": "Currency",
-            "description": "Currency code",
-            "default": "INR"
-          },
-          "transaction_reference": {
-            "type": "string",
-            "title": "Transaction Reference",
-            "description": "UTR or reference number",
-            "default": ""
-          },
-          "display_name": {
-            "type": "string",
-            "title": "Display Name",
-            "description": "Human-readable display name"
-          },
-          "validation_status": {
-            "type": "string",
-            "title": "Validation Status",
-            "description": "valid | malformed | unsafe"
-          },
-          "parse_error": {
-            "type": "string",
-            "title": "Parse Error",
-            "description": "Error detail if parsing failed",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "payment_intent",
-          "vpa",
-          "beneficiary_name",
-          "amount",
-          "display_name",
-          "validation_status"
-        ],
-        "title": "QrAnalysisOutput",
-        "description": "Output from QR code analysis (Shield)."
+        "title": "QrInput"
       },
       "RegisterRequest": {
         "properties": {
@@ -2864,128 +4039,196 @@
         "title": "RegisterRequest",
         "description": "POST /auth/register request body."
       },
-      "RiskAssessmentOutput": {
+      "RiskLevel": {
+        "type": "string",
+        "enum": [
+          "LOW",
+          "MEDIUM",
+          "HIGH",
+          "INSUFFICIENT_INFORMATION"
+        ],
+        "title": "RiskLevel",
+        "description": "Risk level assessed from collected signals."
+      },
+      "ShieldInput": {
         "properties": {
-          "risk_level": {
+          "input_type": {
             "type": "string",
-            "title": "Risk Level",
-            "description": "LOW | MEDIUM | HIGH | INSUFFICIENT_INFORMATION"
+            "enum": [
+              "sms",
+              "qr_context",
+              "beneficiary",
+              "amount"
+            ],
+            "title": "Input Type"
           },
-          "risk_indicators": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "type": "array",
-            "title": "Risk Indicators",
-            "description": "Extracted risk indicators"
-          },
-          "explanation": {
+          "text": {
             "type": "string",
-            "title": "Explanation",
-            "description": "Human-readable explanation (advisory only)"
+            "maxLength": 8000,
+            "title": "Text",
+            "default": ""
           },
-          "rule_version": {
-            "type": "string",
-            "title": "Rule Version",
-            "description": "Rule version, e.g., v3",
-            "default": "v3"
-          },
-          "evaluated_at": {
-            "type": "string",
-            "title": "Evaluated At",
-            "description": "ISO timestamp"
-          },
-          "evidence_reference": {
+          "amount_paise": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Evidence Reference",
-            "description": "Link to evidence record"
-          }
-        },
-        "type": "object",
-        "required": [
-          "risk_level",
-          "explanation",
-          "evaluated_at"
-        ],
-        "title": "RiskAssessmentOutput",
-        "description": "Output from Shield risk assessment."
-      },
-      "SmsAnalysisInput": {
-        "properties": {
-          "merchant_id": {
-            "type": "string",
-            "title": "Merchant Id",
-            "description": "Merchant identifier"
+            "title": "Amount Paise"
           },
-          "sms_text": {
+          "data_mode": {
             "type": "string",
-            "title": "Sms Text",
-            "description": "SMS text message content"
+            "enum": [
+              "actual",
+              "mock"
+            ],
+            "title": "Data Mode",
+            "default": "actual"
           },
           "consent": {
             "type": "boolean",
-            "title": "Consent",
-            "description": "Whether user consent for analysis was obtained"
+            "const": true,
+            "title": "Consent"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "input_type",
+          "consent"
+        ],
+        "title": "ShieldInput"
+      },
+      "ShieldList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShieldOutput"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
           }
         },
         "type": "object",
         "required": [
-          "merchant_id",
-          "sms_text",
-          "consent"
+          "items",
+          "limit",
+          "offset"
         ],
-        "title": "SmsAnalysisInput",
-        "description": "Input for SMS message analysis (Shield)."
+        "title": "ShieldList"
       },
-      "SmsAnalysisOutput": {
+      "ShieldOutput": {
         "properties": {
-          "risk_level": {
+          "analysis_id": {
             "type": "string",
-            "title": "Risk Level",
-            "description": "LOW | MEDIUM | HIGH | INSUFFICIENT_INFORMATION"
+            "title": "Analysis Id"
           },
-          "detected_indicators": {
+          "input_type": {
+            "type": "string",
+            "title": "Input Type"
+          },
+          "input_text": {
+            "type": "string",
+            "title": "Input Text"
+          },
+          "risk_level": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "indicators": {
             "items": {
               "additionalProperties": true,
               "type": "object"
             },
             "type": "array",
-            "title": "Detected Indicators",
-            "description": "Extracted risk indicators"
+            "title": "Indicators"
           },
-          "explanation": {
-            "type": "string",
-            "title": "Explanation",
-            "description": "Human-readable explanation (advisory only)"
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details"
           },
           "rule_version": {
             "type": "string",
-            "title": "Rule Version",
-            "description": "Rule version",
-            "default": "v3"
+            "title": "Rule Version"
           },
-          "evaluated_at": {
+          "is_simulated": {
+            "type": "boolean",
+            "title": "Is Simulated"
+          },
+          "advisory_only": {
+            "type": "boolean",
+            "const": true,
+            "title": "Advisory Only",
+            "default": true
+          },
+          "created_at": {
             "type": "string",
-            "title": "Evaluated At",
-            "description": "ISO timestamp"
+            "format": "date-time",
+            "title": "Created At"
           }
         },
         "type": "object",
         "required": [
+          "analysis_id",
+          "input_type",
+          "input_text",
           "risk_level",
           "explanation",
-          "evaluated_at"
+          "indicators",
+          "details",
+          "rule_version",
+          "is_simulated",
+          "created_at"
         ],
-        "title": "SmsAnalysisOutput",
-        "description": "Output from SMS message analysis (Shield)."
+        "title": "ShieldOutput"
+      },
+      "SmsInput": {
+        "properties": {
+          "sms_text": {
+            "type": "string",
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Sms Text"
+          },
+          "data_mode": {
+            "type": "string",
+            "enum": [
+              "actual",
+              "mock"
+            ],
+            "title": "Data Mode",
+            "default": "actual"
+          },
+          "consent": {
+            "type": "boolean",
+            "const": true,
+            "title": "Consent"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sms_text",
+          "consent"
+        ],
+        "title": "SmsInput"
       },
       "UserResponse": {
         "properties": {
