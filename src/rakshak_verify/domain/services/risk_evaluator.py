@@ -50,6 +50,12 @@ class RiskEvaluation(str, Enum):
 # Deterministic risk rule weights — not statistically validated fraud probabilities.
 # These are internal risk indicators that support advisory recommendations.
 _RISK_WEIGHTS: dict[RiskIndicator, dict[RiskLevel, float]] = {
+    RiskIndicator.CONFIDENTIAL_REQUEST: {
+        RiskLevel.LOW: 0.2,
+        RiskLevel.MEDIUM: 0.8,
+        RiskLevel.HIGH: 1.0,
+        RiskLevel.INSUFFICIENT_INFORMATION: 0.0,
+    },
     # Urgency/pressure indicators
     RiskIndicator.URGENCY: {
         RiskLevel.LOW: 0.1,
@@ -75,7 +81,6 @@ _RISK_WEIGHTS: dict[RiskIndicator, dict[RiskLevel, float]] = {
         RiskLevel.HIGH: 1.0,
         RiskLevel.INSUFFICIENT_INFORMATION: 0.0,
     },
-
     # Impersonation/beneficiary indicators
     RiskIndicator.IMPERSONATION: {
         RiskLevel.LOW: 0.2,
@@ -95,7 +100,6 @@ _RISK_WEIGHTS: dict[RiskIndicator, dict[RiskLevel, float]] = {
         RiskLevel.HIGH: 0.8,
         RiskLevel.INSUFFICIENT_INFORMATION: 0.0,
     },
-
     # Amount anomaly indicators
     RiskIndicator.UNUSUAL_AMOUNT: {
         RiskLevel.LOW: 0.1,
@@ -115,7 +119,6 @@ _RISK_WEIGHTS: dict[RiskIndicator, dict[RiskLevel, float]] = {
         RiskLevel.HIGH: 0.9,
         RiskLevel.INSUFFICIENT_INFORMATION: 0.0,
     },
-
     # QR anomaly indicators
     RiskIndicator.MALFORMED_QR: {
         RiskLevel.LOW: 0.1,
@@ -168,9 +171,6 @@ def _compute_signal_risk(indicator: RiskIndicator, numeric_value: Optional[float
 
     # Interpolate with numeric value
     normalized = _normalize_numeric(numeric_value)
-    low_weight = weights.get(RiskLevel.LOW, 0.0)
-    medium_weight = weights.get(RiskLevel.MEDIUM, 0.5)
-    high_weight = weights.get(RiskLevel.HIGH, 1.0)
 
     # Simple interpolation: if normalized < 0.33 → LOW, 0.33-0.66 → MEDIUM, > 0.66 → HIGH
     if normalized < 0.33:
@@ -201,25 +201,17 @@ class RiskEvaluator:
         Returns:
             Tuple of (risk_level, reason, rule_version)
         """
-        # Track audit event start
-        audit_start = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "action": "risk_evaluation_start",
-            "total_signals": len(signals.signals),
-            "valid_signals": len(signals.get_valid()),
-            "rule_version": RISK_RULE_VERSION.value,
-        }
-
         # Step 1: Validate all signals
         for signal in signals.signals:
-            _ = signal.validate()
+            if signal.validation_status != "rejected":
+                signal.validate()
 
         # Step 2: Separate valid and rejected signals
         valid_signals = signals.get_valid()
         rejected_signals = signals.get_rejected()
 
         # Step 3: Apply deterministic risk rules
-        recommendation, reason = _apply_risk_rules(valid_signals, rejected_signals, signals)
+        recommendation, reason = self._apply_risk_rules(valid_signals, rejected_signals, signals)
 
         # Step 4: Emit audit event
         audit_event = {
@@ -308,7 +300,7 @@ class RiskEvaluator:
         overall_level = RiskLevel.LOW
         overall_level_score = level_hierarchy[RiskLevel.LOW]
 
-        for indicator, level in indicator_levels.items():
+        for level in indicator_levels.values():
             score = level_hierarchy.get(level, 0)
             if score > overall_level_score:
                 overall_level = level
