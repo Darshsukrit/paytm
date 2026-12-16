@@ -1,5 +1,6 @@
 """Prepare the Windows launcher configuration and bundled development database."""
 
+import asyncio
 import os
 import secrets
 import shutil
@@ -10,12 +11,24 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from rakshak_verify.infrastructure.config.settings import Settings
+from rakshak_verify.infrastructure.database.models.user import UserModel
 
 ENV_PATH = Path(".env")
 TEMPLATE_PATH = Path(".env.example")
+
+
+async def has_local_users(database_url: str) -> bool:
+    engine = create_async_engine(database_url)
+    try:
+        async with engine.connect() as connection:
+            return await connection.scalar(select(UserModel.id).limit(1)) is not None
+    finally:
+        await engine.dispose()
 
 
 def prepare_environment() -> Settings:
@@ -66,6 +79,20 @@ def prepare_database(settings: Settings) -> None:
         env={**os.environ, "DATABASE_URL": settings.database_url},
         check=True,
     )
+    if not asyncio.run(has_local_users(settings.database_url)):
+        print("Create the first local login. Username: admin", flush=True)
+        subprocess.run(  # noqa: S603 - operator-only provisioning with fixed arguments
+            [
+                sys.executable,
+                "-m",
+                "rakshak_verify.provision",
+                "--merchant-name",
+                "Local merchant",
+                "--username",
+                "admin",
+            ],
+            check=True,
+        )
 
 
 def main() -> int:
