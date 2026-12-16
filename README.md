@@ -58,4 +58,4 @@ Server-side AI environment variables (never expose to browser):
 ## Current Integration Notes
 
 - **Security boundary:** AI extraction (`ExtractionOutcome`) is strictly untrusted supporting evidence and never sets `VERIFIED`. Only backend provider reconciliation may issue `VERIFIED`.
-- **Shield & Resolve:** Deferred until the end-to-end Verify workflow passes integration tests.
+- **Shield & Resolve:** Authenticated analysis and grievance workflows support actual inputs and explicit development mock data. See [workflow contracts](docs/api/shield-resolve.md).
