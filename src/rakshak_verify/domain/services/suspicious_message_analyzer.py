@@ -15,14 +15,12 @@ validation before any recommendation.
 
 from __future__ import annotations
 
-from enum import Enum
-import json
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, TypedDict
+from enum import Enum
+from typing import TypedDict
 
 from rakshak_verify.domain.value_objects.risk_signal import (
     RiskIndicator,
-    RiskLevel,
     RiskSignal,
     RiskSignalCollection,
 )
@@ -35,6 +33,7 @@ class SuspiciousIndicators(str, Enum):
     return an authoritative financial risk decision. All indications are
     advisory only.
     """
+
     # Urgency and pressure
     URGENCY = "urgency"
     COERCION = "coercion"
@@ -75,6 +74,7 @@ class ExtractedIndicators(TypedDict):
     - OCR/failure does not disappear evidence — evidence remains in prior state
     - AI confidence never independently confirms transaction
     """
+
     urgency: bool
     coercion: bool
     confidential_information_request: bool
@@ -131,26 +131,42 @@ def _extract_indicators_from_text(text: str) -> dict[SuspiciousIndicators, bool]
 
     # Urgency patterns
     urgency_keywords = [
-        "urgent", "immediately", "asap", "right now", "instant", "quick",
-        "expires", "deadline", "time-sensitive", "limited time",
+        "urgent",
+        "immediately",
+        "asap",
+        "right now",
+        "instant",
+        "quick",
+        "expires",
+        "deadline",
+        "time-sensitive",
+        "limited time",
     ]
-    results[SuspiciousIndicators.URGENCY] = any(
-        kw in lower for kw in urgency_keywords
-    )
+    results[SuspiciousIndicators.URGENCY] = any(kw in lower for kw in urgency_keywords)
 
     # Coercion patterns
     coercion_keywords = [
-        "must", "required", "compulsory", "mandatory", "forced", "pressured",
-        "coerce", "compulsion",
+        "must",
+        "required",
+        "compulsory",
+        "mandatory",
+        "forced",
+        "pressured",
+        "coerce",
+        "compulsion",
     ]
-    results[SuspiciousIndicators.COERCION] = any(
-        kw in lower for kw in coercion_keywords
-    )
+    results[SuspiciousIndicators.COERCION] = any(kw in lower for kw in coercion_keywords)
 
     # Confidential information request
     confidential_keywords = [
-        "bank account", "password", "pin", "otp", "one-time password",
-        "social security", "fullz", "personal details",
+        "bank account",
+        "password",
+        "pin",
+        "otp",
+        "one-time password",
+        "social security",
+        "fullz",
+        "personal details",
     ]
     results[SuspiciousIndicators.CONFIDENTIAL_REQUEST] = any(
         kw in lower for kw in confidential_keywords
@@ -158,49 +174,60 @@ def _extract_indicators_from_text(text: str) -> dict[SuspiciousIndicators, bool]
 
     # Suspicious collect-payment language
     collect_keywords = [
-        "collect", "send money", "transfer to", "pay to", "deposit to",
-        "receive payment", "collect payment", "gather funds",
+        "collect",
+        "send money",
+        "transfer to",
+        "pay to",
+        "deposit to",
+        "receive payment",
+        "collect payment",
+        "gather funds",
     ]
-    results[SuspiciousIndicators.SUSPICIOUS_COLLECT] = any(
-        kw in lower for kw in collect_keywords
-    )
+    results[SuspiciousIndicators.SUSPICIOUS_COLLECT] = any(kw in lower for kw in collect_keywords)
 
     # Collect payment (more explicit)
     collect_pay_keywords = ["collect payment", "collecting payment", "i will collect"]
-    results[SuspiciousIndicators.COLLECT_PAYMENT] = any(
-        kw in lower for kw in collect_pay_keywords
-    )
+    results[SuspiciousIndicators.COLLECT_PAYMENT] = any(kw in lower for kw in collect_pay_keywords)
 
     # Threats patterns
     threats_keywords = [
-        "threat", "harm", "damage", "punish", "action against",
-        "legal action", "report you", "file complaint",
+        "threat",
+        "harm",
+        "damage",
+        "punish",
+        "action against",
+        "legal action",
+        "report you",
+        "file complaint",
     ]
-    results[SuspiciousIndicators.THREATS] = any(
-        kw in lower for kw in threats_keywords
-    )
+    results[SuspiciousIndicators.THREATS] = any(kw in lower for kw in threats_keywords)
 
     # Urgent demand
     urgent_demand_keywords = [
-        "immediate payment", "pay now", "send immediately",
+        "immediate payment",
+        "pay now",
+        "send immediately",
     ]
-    results[SuspiciousIndicators.URGENT_DEMAND] = any(
-        kw in lower for kw in urgent_demand_keywords
-    )
+    results[SuspiciousIndicators.URGENT_DEMAND] = any(kw in lower for kw in urgent_demand_keywords)
 
     # Impersonation patterns
     impersonation_keywords = [
-        "impersonate", "pretend to be", "fake", "posing as",
-        "acting as", "representing",
+        "impersonate",
+        "pretend to be",
+        "fake",
+        "posing as",
+        "acting as",
+        "representing",
     ]
-    results[SuspiciousIndicators.IMPERSONATION] = any(
-        kw in lower for kw in impersonation_keywords
-    )
+    results[SuspiciousIndicators.IMPERSONATION] = any(kw in lower for kw in impersonation_keywords)
 
     # Unusual beneficiary
     unusual_ben_keywords = [
-        "new beneficiary", "new payee", "different account",
-        "different payee", "unknown beneficiary",
+        "new beneficiary",
+        "new payee",
+        "different account",
+        "different payee",
+        "unknown beneficiary",
     ]
     results[SuspiciousIndicators.UNUSUAL_BENEFICIARY] = any(
         kw in lower for kw in unusual_ben_keywords
@@ -208,16 +235,20 @@ def _extract_indicators_from_text(text: str) -> dict[SuspiciousIndicators, bool]
 
     # Advance payment request
     advance_keywords = [
-        "advance", "pay before", "pay upfront", "before service",
-        "pay before delivery", "advance payment",
+        "advance",
+        "pay before",
+        "pay upfront",
+        "before service",
+        "pay before delivery",
+        "advance payment",
     ]
-    results[SuspiciousIndicators.ADVANCE_PAYMENT] = any(
-        kw in lower for kw in advance_keywords
-    )
+    results[SuspiciousIndicators.ADVANCE_PAYMENT] = any(kw in lower for kw in advance_keywords)
 
     # Unusual amount patterns
     unusual_amount_keywords = [
-        "unusual amount", "odd amount", "strange amount",
+        "unusual amount",
+        "odd amount",
+        "strange amount",
         "unexpected amount",
     ]
     results[SuspiciousIndicators.UNUSUAL_AMOUNT] = any(
@@ -226,18 +257,17 @@ def _extract_indicators_from_text(text: str) -> dict[SuspiciousIndicators, bool]
 
     # Large amount (heuristic: contains large/big/huge + amount)
     large_amount_keywords = [
-        "large sum", "large amount", "big payment", "huge payment",
+        "large sum",
+        "large amount",
+        "big payment",
+        "huge payment",
         "significant amount",
     ]
-    results[SuspiciousIndicators.LARGE_AMOUNT] = any(
-        kw in lower for kw in large_amount_keywords
-    )
+    results[SuspiciousIndicators.LARGE_AMOUNT] = any(kw in lower for kw in large_amount_keywords)
 
     # Malformed QR patterns
     qr_keywords = ["qr code", "barcode", "scan this"]
-    results[SuspiciousIndicators.MALFORMED_QR] = any(
-        kw in lower for kw in qr_keywords
-    )
+    results[SuspiciousIndicators.MALFORMED_QR] = any(kw in lower for kw in qr_keywords)
 
     return results
 
@@ -282,11 +312,20 @@ def analyze_suspicious_message(
     # Step 1: Try deterministic text pattern matching as fallback
     deterministic_results = _extract_indicators_from_text(message_text)
 
-    # Step 2: Map deterministic results to risk signals
+    mapping = {
+        SuspiciousIndicators.CONFIDENTIAL_REQUEST: RiskIndicator.CONFIDENTIAL_REQUEST,
+        SuspiciousIndicators.SUSPICIOUS_COLLECT: RiskIndicator.SUSPICIOUS_COLLECT,
+        SuspiciousIndicators.COLLECT_PAYMENT: RiskIndicator.SUSPICIOUS_COLLECT,
+        SuspiciousIndicators.URGENT_DEMAND: RiskIndicator.URGENCY,
+        SuspiciousIndicators.ADVANCE_PAYMENT: RiskIndicator.ADVANCE_PAYMENT,
+    }
+    # Normalize the extractor's vocabulary before evaluating signals.
     for indicator, present in deterministic_results.items():
         if present:
             signal = RiskSignal(
-                indicator=indicator,
+                indicator=mapping[indicator]
+                if indicator in mapping
+                else RiskIndicator(indicator.value),
                 source="text_analysis",
                 associated_entity="message_text",
                 provenance={
