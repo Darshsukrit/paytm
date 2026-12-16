@@ -22,6 +22,7 @@ from typing import Optional
 
 class RiskLevel(str, Enum):
     """Risk level assessed from collected signals."""
+
     LOW = "LOW"
     MEDIUM = "MEDIUM"
     HIGH = "HIGH"
@@ -46,6 +47,8 @@ class RiskIndicator(str, Enum):
     IMPERSONATION = "impersonation"  # Claims to be someone else
     UNUSUAL_BENEFICIARY = "unusual_beneficiary"  # Beneficiary not previously known
     ADVANCE_PAYMENT = "advance_payment"  # Request for advance/payment before service
+
+    CONFIDENTIAL_REQUEST = "confidential_information_request"
 
     # Amount and transaction anomalies
     UNUSUAL_AMOUNT = "unusual_amount"  # Amount deviates from baseline
@@ -96,15 +99,10 @@ class RiskSignal:
         the signal is well-formed and can be considered by the risk evaluator.
         """
         is_valid = bool(
-            self.associated_entity
-            and self.indicator
-            and self.source
-            and self.provenance
+            self.associated_entity and self.indicator and self.source and self.provenance
         )
 
-        self.validation_status = (
-            "valid" if is_valid else "invalid"
-        )
+        self.validation_status = "valid" if is_valid else "invalid"
         return is_valid
 
     def reject(self, reason: str) -> None:
@@ -140,6 +138,7 @@ class RiskSignalCollection:
     """
 
     signals: list[RiskSignal] = field(default_factory=list)
+    provenance: dict[str, object] = field(default_factory=dict)
     analysis_id: Optional[str] = None  # Link to shield_analysis_request
 
     def add(self, signal: RiskSignal) -> None:
